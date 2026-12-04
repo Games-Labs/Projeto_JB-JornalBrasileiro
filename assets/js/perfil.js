@@ -89,7 +89,7 @@ JB.authReady.then(function () {
         e.target.reset(); pwRules.innerHTML = ''; toast('pass-msg', 'Senha alterada.');
     });
 
-    document.getElementById('logout').addEventListener('click', async () => { await JB.Auth.logout(); location.href = '../index.html'; });
+    document.getElementById('logout').addEventListener('click', async () => { await JB.Auth.logout(); location.replace('../index.html'); });
     document.getElementById('delete-account').addEventListener('click', async () => {
         if (me.role === 'admin') return alert('Contas de editor não podem ser excluídas por aqui.');
         if (confirm('Excluir sua conta permanentemente?')) { await JB.Auth.deleteAccount(); if (!JB.Auth.current()) location.href = '../index.html'; }

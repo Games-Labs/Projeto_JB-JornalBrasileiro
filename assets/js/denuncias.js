@@ -14,6 +14,7 @@
     const els = form.elements;
     const MAX_FILES = 6, MAX_PDF = 5 * 1024 * 1024, IMG_TYPES = /^image\/(jpeg|png|webp|gif)$/;
     const esc = s => JB.util.esc(s);
+    let captcha = null;
 
     const syncContact = () => { contact.hidden = anon.checked; };
     anon.addEventListener('change', syncContact);
@@ -63,6 +64,7 @@
             return;
         }
         if (!els.nome.value && !els.email.value) { els.nome.value = me.name; els.email.value = me.email; }
+        captcha = JB.Captcha.mount(form.querySelector('[data-captcha]'));   // conferido no servidor (migração 12)
     });
 
     form.addEventListener('submit', async e => {
@@ -85,6 +87,8 @@
                 attachments.push(await JB.Reports.upload(blob, name, folder));
             }
             btn.textContent = 'Enviando…';
+            const pass = await JB.Captcha.pass('report', captcha);
+            if (!pass.ok) { showFail(pass.error + ' Seu texto continua no formulário.'); return; }
             const r = JB.Reports.add({
                 subject: els.assunto.value.trim(),
                 story: els.relato.value.trim(),

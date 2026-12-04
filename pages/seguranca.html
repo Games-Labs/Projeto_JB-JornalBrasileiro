@@ -54,7 +54,28 @@
                             <button class="btn btn-primary" type="submit">Verificar</button>
                             <button class="btn btn-link" type="button" id="challenge-logout">Sair desta conta</button>
                         </form>
-                        <p class="small text-muted mt-3 mb-0">Perdeu o aparelho? Peça a um administrador do JB para remover o fator pelo painel do Supabase; depois ative de novo.</p>
+                        <div class="alert alert-warning small mt-3 mb-0" id="recovery-pending-challenge" role="status" hidden></div>
+                        <p class="small text-muted mt-3 mb-0">Perdeu o aparelho? <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="recovery-open" aria-expanded="false" aria-controls="recovery">Recuperar o acesso pelo e-mail</button></p>
+                    </section>
+
+                    <section class="panel-box mb-4 recovery-box" id="recovery" aria-labelledby="recovery-title" hidden>
+                        <h2 class="h5" id="recovery-title">Recuperar o acesso sem o app autenticador</h2>
+                        <ol class="small ps-3">
+                            <li>Enviamos um código para o e-mail da conta (<strong id="recovery-email"></strong>) e você digita aqui.</li>
+                            <li>O pedido fica em espera por <strong>24 horas</strong>. Você recebe um aviso em todos os aparelhos: se não foi você, basta entrar com o código do app para cancelar.</li>
+                            <li>Depois das 24 horas, volte aqui, peça um código novo e conclua: o app autenticador é removido e os outros aparelhos são desconectados.</li>
+                        </ol>
+                        <p class="small">Na equipe da redação o painel fica bloqueado até você ativar um app novo, e os administradores são avisados.</p>
+                        <div class="alert small" id="recovery-msg" role="status" hidden></div>
+                        <form id="recovery-send" method="post" novalidate>
+                            <div class="jb-captcha mb-3" data-captcha data-action="recovery" hidden></div>
+                            <button class="btn btn-outline-primary" type="submit">Enviar código para o e-mail</button>
+                        </form>
+                        <form id="recovery-code-form" class="mt-3" method="post" novalidate hidden>
+                            <div class="mb-3"><label class="form-label" for="recovery-code">Código recebido no e-mail</label><input type="text" class="form-control code-input" id="recovery-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></div>
+                            <button class="btn btn-primary" type="submit">Confirmar código</button>
+                        </form>
+                        <div id="recovery-step" class="mt-3" hidden></div>
                     </section>
 
                     <section class="panel-box mb-4" id="mfa-box" aria-labelledby="mfa-title" hidden>
@@ -76,6 +97,14 @@
                                 <button class="btn btn-link" type="button" id="enroll-cancel">Cancelar</button>
                             </form>
                         </div>
+                    </section>
+                    <section class="panel-box mb-4" id="sessions-box" aria-labelledby="sessions-title" hidden>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <h2 class="h5 mb-0" id="sessions-title">Dispositivos conectados</h2>
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="sessions-end-others" hidden>Desconectar os outros</button>
+                        </div>
+                        <p class="small text-muted">Navegadores e aparelhos com a sua conta aberta. Desconecte o que você não reconhece e troque a senha. A rede aparece só em parte, para sua privacidade.</p>
+                        <div id="sessions-list" aria-live="polite"></div>
                     </section>
                     <p id="sec-next" hidden><a class="btn btn-primary" id="next-link" href="perfil.html">Continuar</a></p>
                 </div>

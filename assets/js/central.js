@@ -41,10 +41,18 @@ JB.ready.then(function () {
     const { esc } = util;
     const KIND = { live: 'Ao vivo', follow: 'Matéria seguida', security: 'Segurança', role: 'Equipe' };
     const changed = () => document.dispatchEvent(new CustomEvent('jb:notifs'));   // atualiza o sino
-    function paintNotifs() {
-        const list = Notifications.list();
-        $('notif-actions').hidden = !list.length;
-        $('notif-read').hidden = !Notifications.unread();
+    // Paginada no servidor (20 por página): o sino guarda só as 50 mais recentes; aqui dá para ver todas
+    const NOTIF_PAGE = 20;
+    let notifPage = 1;
+    async function paintNotifs() {
+        const r = await Notifications.page((notifPage - 1) * NOTIF_PAGE, NOTIF_PAGE);
+        if (!r) { $('notif-box').innerHTML = util.errorHTML('Não foi possível carregar as notificações agora.'); $('notif-pager').innerHTML = ''; return; }
+        const pages = Math.max(1, Math.ceil(r.total / NOTIF_PAGE));
+        if (notifPage > pages) { notifPage = pages; return paintNotifs(); }
+        const list = r.rows;
+        $('notif-actions').hidden = !r.total;
+        $('notif-read').hidden = !Notifications.unread() && !list.some(n => !n.readAt);
+        $('notif-pager').innerHTML = util.pagerHTML(notifPage, pages, 'Páginas das notificações');
         $('notif-box').innerHTML = list.length ? '<ul class="notif-page-list">' + list.map(n => '<li class="' + (n.readAt ? '' : 'is-unread') + '"><div><span class="notif-kind notif-kind-' + esc(n.kind) + '">' + esc(KIND[n.kind] || 'Aviso') + '</span>' +
             (n.url ? '<a href="' + esc(util.root() + n.url) + '" data-open="' + esc(n.id) + '"><strong>' + esc(n.title) + '</strong></a>' : '<strong>' + esc(n.title) + '</strong>') + (n.body ? '<p class="mb-0 small">' + esc(n.body) + '</p>' : '') +
             '<small class="text-muted">' + esc(util.fmtDate(n.date)) + (n.readAt ? '' : ' · <strong>não lida</strong>') + '</small></div>' +
@@ -82,8 +90,13 @@ JB.ready.then(function () {
         $('notif-clear').addEventListener('click', async () => { if (!confirm('Apagar todas as notificações?')) return; await Notifications.remove(); paintNotifs(); changed(); });
         $('notif-box').addEventListener('click', async e => {
             const d = e.target.closest('[data-del]'), o = e.target.closest('[data-open]');
-            if (d) { await Notifications.remove(d.dataset.del); paintNotifs(); changed(); }
+            if (d) { d.disabled = true; await Notifications.remove(d.dataset.del); paintNotifs(); changed(); }
             if (o) Notifications.markRead([o.dataset.open]);
+        });
+        $('notif-pager').addEventListener('click', e => {
+            const b = e.target.closest('[data-page]'); if (!b) return;
+            notifPage = +b.dataset.page; paintNotifs();
+            $('notificacoes').scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
         $('follow-list').addEventListener('click', async e => {
             const b = e.target.closest('[data-unfollow]'); if (!b) return;

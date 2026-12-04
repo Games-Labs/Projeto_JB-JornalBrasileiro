@@ -49,9 +49,14 @@ Aplicação **Multi-Page** com front-end estático (**HTML5, CSS3 e JavaScript n
 19. **Divisões**: o Jornal Brasileiro e o **JB Educa** (`educa.html`, tema verde), com aulas e listas de exercícios por disciplina, **fórmulas matemáticas** (equações, frações, raízes) e **exercícios com resposta escondida** no texto, e uma calculadora da **fórmula de Bhaskara** com o passo a passo. O cargo **Professor** escreve os materiais do Educa. Uma divisão nova é uma linha no banco (`divisions`) e uma entrada em `JB.DIVISIONS`.
 20. **Tags e selos**: cada matéria tem até 10 **tags** (assuntos) que levam às matérias relacionadas (`tag.html`) e até 3 **selos de matéria** (Exclusivo, Especial…); o catálogo de selos (de perfil e de matéria) e de tags é gerido pela coordenação no painel.
 21. **Notificações**: o leitor **segue uma matéria** e recebe aviso quando ela é atualizada ou corrigida, e pode pedir aviso de toda cobertura **ao vivo**; administradores recebem **alertas de segurança** (modo lockdown, cargos de coordenação). Os avisos aparecem no **sino** do cabeçalho e na Minha Central e, se o leitor ativar, chegam também com o **site fechado** (Web Push).
-22. **Serviços** com dados de fontes abertas, sempre com cache e com a hora da última atualização: **previsão do tempo** (Open-Meteo; cidade pelo nome, pelo CEP ou, com consentimento, estimada pela conexão; capitais), **cotações** (AwesomeAPI: moedas e criptomoedas contra o real, com conversor), **futebol** (TheSportsDB: jogos, resultados e classificação do Brasileirão, Copa do Brasil, Libertadores e Sul-Americana, com identidade visual própria) e **Hoje na História** (Wikipédia). A capa ganhou saudação conforme a hora (Bom dia, Boa tarde, Boa noite) e uma faixa com os quatro serviços.
+22. **Serviços** com dados de fontes abertas, sempre com cache e com a hora da última atualização: **previsão do tempo** (Open-Meteo; cidade pelo nome, pelo CEP ou, com consentimento, estimada pela conexão; capitais), **cotações** (AwesomeAPI: moedas e criptomoedas contra o real, com conversor; **dólar oficial pela PTAX do Banco Central**, com o último dia útil em fins de semana e feriados), **futebol** (TheSportsDB: jogos, resultados e classificação do Brasileirão, Copa do Brasil, Libertadores e Sul-Americana, com identidade visual própria) e **Hoje na História** (Wikipédia). A capa ganhou saudação conforme a hora (Bom dia, Boa tarde, Boa noite) e uma faixa com os quatro serviços.
 23. **Créditos completos**: assinatura com autor e coautores (pessoas, núcleos ou equipes) e linha **“Edição:”** com quem editou, cada nome reconhecido como autor cadastrado, conta da equipe (com selo) ou nome livre.
 24. **Animações discretas**: cabeçalho, manchete e cards aparecem com um leve deslizar, um depois do outro, conforme entram na tela (cada um uma vez só); cards sobem um pouco ao passar o mouse e respondem ao toque no celular; seguir, favoritar e ligar notificações dão um retorno visual; **barra de progresso de leitura** nas matérias longas. Tudo respeita o “reduzir movimento” do sistema e o botão **“Menos animação”** dos controles de acessibilidade, e nada fica escondido se o JavaScript falhar. O JB Educa tem o próprio ritmo (tokens em `motion.css`).
+25. **Segurança da conta**: lista de **dispositivos conectados** (navegador, sistema, data, último uso e rede parcial) com “Desconectar” e “Desconectar os outros”; **recuperação sem o app autenticador pelo e-mail**, com código, espera de 24 horas, aviso em todos os aparelhos e cancelamento automático se o dono entrar com o app.
+26. **Contas e banimentos** no painel: todas as contas com busca, filtros e páginas; banimento temporário ou permanente com motivo (encerra as sessões na hora; coordenação bane leitores, administração bane qualquer conta menos administradores) e **bloqueio de rede (IP)** como complemento, só para administradores; tudo vai para a auditoria.
+27. **CAPTCHA conferido no servidor** em comentários e denúncias (Cloudflare Turnstile pela Function `/api/verify`; o banco só aceita o envio com a liberação).
+28. **Aparência do site** (administração): mostrar ou ocultar o **JB Educa**, **decorações de datas comemorativas** (Natal, ano-novo, carnaval, Páscoa, festa junina, Independência) e uma **mensagem no topo**, com agenda, prévia e “Restaurar o padrão”; respeita “reduzir movimento” e alto contraste, sem HTML.
+29. **De outras publicações**: manchetes de outros veículos por **RSS**, com **aprovação obrigatória de um administrador**, só título, resumo em texto e link para a origem. Listas longas (editorias, tags, arquivo, notificações, matérias e contas do painel) agora são **paginadas**.
 18. Interface responsiva para celulares e desktops.
 
 **Seções jornalísticas:**
@@ -65,7 +70,7 @@ Aplicação **Multi-Page** com front-end estático (**HTML5, CSS3 e JavaScript n
 | **Verificação de fatos** (`verificacao.html`) | Checagens classificadas como *Verdadeiro*, *Impreciso*, *Fora de contexto* ou *Falso*, com filtro e metodologia |
 | **Opinião e análise** (`opiniao.html`) | Editoriais, colunas e análises, com a lista de **colunistas** |
 | **Entrevistas** (`entrevistas.html`) | Perguntas e respostas (linhas `P:` / `R:` no texto) |
-| **Arquivo** (`arquivo.html`) | Todas as publicações agrupadas por mês, com filtro por tipo e editoria |
+| **Arquivo** (`arquivo.html`) | Todas as publicações agrupadas por mês, com filtro por tipo e editoria (60 por página) |
 | **Equipe / autor** (`autor.html`) | Coordenação e jornalistas do JB em seções separadas (contas com selo), colaboradores e apoiadores (selos de perfil), colunistas e assinaturas; `autor.html?nome=...` mostra perfil e matérias (inclusive em coautoria) de cada autor |
 | **Perfil público** (`perfil-publico.html?id=...`) | Nome, foto, minibiografia, cargo e comentários de qualquer conta; a equipe da redação ganha o selo do JB e a lista de matérias publicadas |
 | **Sobre o JB** (`sobre.html`, aberta pelo logotipo) | Página institucional: missão, números do portal, as divisões, valores, como uma matéria é feita |
@@ -136,7 +141,7 @@ JB/
 │   ├── tag.html               # Assuntos (?t= uma tag)
 │   ├── tempo.html · cotacoes.html · futebol.html · hoje-na-historia.html   # Serviços
 │   ├── admin.html             # Painel: visão geral e visitantes do site
-│   ├── admin-*.html           # Painel: matérias, autores, selos e tags, audiência, comentários, denúncias, equipe, segurança
+│   ├── admin-*.html           # Painel: matérias, autores, selos e tags, RSS, audiência, comentários, denúncias, contas e banimentos, equipe, aparência, segurança
 │   ├── editor.html            # Editor de matérias em página inteira (?id= para editar)
 │   └── offline.html           # Aviso de sem conexão (entregue pelo sw.js)
 ├── assets/
@@ -161,8 +166,10 @@ JB/
 │   ├── api/ext.js             # Proxy com cache (lista fixa de fontes) para tempo, cotações, futebol e Wikipédia
 │   ├── api/local.js           # Cidade aproximada pela conexão (só com consentimento; nada é guardado)
 │   ├── api/push.js            # Envia as notificações push (chamada só pelo banco, com segredo)
+│   ├── api/verify.js          # Confere o CAPTCHA de comentários e denúncias e libera um envio no banco
+│   ├── api/rss.js             # Baixa e lê uma fonte RSS aprovada (pedido da coordenação)
 │   └── _lib/seo.js            # Peças comuns (não é rota)
-├── supabase/                  # Schema + RLS, seed, promoção de admin, atualizações (04, 05, 07, 08, 09, 10, 11) e exemplos (06)
+├── supabase/                  # Schema + RLS, seed, promoção de admin, atualizações (04, 05, 07, 08, 09, 10, 11, 12) e exemplos (06)
 ├── docs/                      # DEPLOY.md e capturas de tela
 ├── exemplosecret.env          # Modelo das credenciais (sem segredos); a cópia preenchida é o .env
 ├── LICENSE
@@ -173,10 +180,10 @@ JB/
 
 | Onde | O quê |
 |------|-------|
-| **Supabase (banco)** | Notícias (com tipo, veredito, texto com formatação, vídeo do YouTube (só o identificador), fontes, correções, atualizações ao vivo, cronologia, personagens, gráfico e quem criou), autores, versões anteriores das matérias (só a redação lê), perfis (nome, foto, bio, cargo e selos são públicos; e-mail, cidade e interesses, não), coautores e colaboradores de edição das matérias, estado do modo lockdown, registro de mudanças de cargo e **auditoria** (só coordenação), data em que a idade foi confirmada (a data de nascimento não é guardada), comentários (com a data da última edição pelo autor), denúncias (com a lista dos anexos), favoritos de quem tem conta, newsletter e contagem de leituras; **divisões**, créditos de edição, tags e selos das matérias e o catálogo de **selos** e **tags**; matérias **seguidas**, **notificações** de cada conta e os endereços de entrega do **push** (só de quem ativou); **visitas por dia** (só números: páginas vistas e visitantes diferentes) |
-| **Cloudflare (Functions)** | `/api/ext` busca tempo, cotações, futebol e a Wikipédia para o leitor (os serviços não recebem o IP de quem lê) e guarda as respostas em cache por alguns minutos; `/api/local` estima a cidade pela conexão (só com o consentimento “Localização aproximada”, sem guardar nada); `/api/push` entrega as notificações push |
-| **Supabase Auth** | Contas e senhas (o Supabase guarda a senha apenas como hash), vínculo com a conta do Google e os apps autenticadores da verificação em duas etapas |
-| **Cloudflare Turnstile** | Verificação anti-robô nas páginas de login, cadastro, recuperação e troca de senha (o token vai para o Supabase, que confere com a chave secreta) |
+| **Supabase (banco)** | Notícias (com tipo, veredito, texto com formatação, vídeo do YouTube (só o identificador), fontes, correções, atualizações ao vivo, cronologia, personagens, gráfico e quem criou), autores, versões anteriores das matérias (só a redação lê), perfis (nome, foto, bio, cargo e selos são públicos; e-mail, cidade e interesses, não), coautores e colaboradores de edição das matérias, estado do modo lockdown, registro de mudanças de cargo e **auditoria** (só coordenação), data em que a idade foi confirmada (a data de nascimento não é guardada), comentários (com a data da última edição pelo autor), denúncias (com a lista dos anexos), favoritos de quem tem conta, newsletter e contagem de leituras; **banimentos** e **bloqueios de rede** (só a coordenação/administração lê), pedidos de **recuperação do MFA**, liberações de CAPTCHA (5 minutos, uso único), **aparência do site** (JB Educa visível, decoração, mensagem e agenda) e **fontes RSS** aprovadas com os itens importados (título, resumo em texto, autor, data e link; a URL da fonte só a coordenação vê); **divisões**, créditos de edição, tags e selos das matérias e o catálogo de **selos** e **tags**; matérias **seguidas**, **notificações** de cada conta e os endereços de entrega do **push** (só de quem ativou); **visitas por dia** (só números: páginas vistas e visitantes diferentes) |
+| **Cloudflare (Functions)** | `/api/ext` busca tempo, cotações, futebol e a Wikipédia para o leitor (os serviços não recebem o IP de quem lê) e guarda as respostas em cache por alguns minutos; `/api/local` estima a cidade pela conexão (só com o consentimento “Localização aproximada”, sem guardar nada); `/api/push` entrega as notificações push; `/api/verify` confere o CAPTCHA de comentários e denúncias (não guarda nada); `/api/rss` baixa as fontes RSS aprovadas quando a coordenação pede |
+| **Supabase Auth** | Contas e senhas (o Supabase guarda a senha apenas como hash), vínculo com a conta do Google, os apps autenticadores da verificação em duas etapas e as **sessões** (navegador e IP de cada login; a pessoa vê a própria lista com a rede parcial e o administrador vê o IP no painel de contas) |
+| **Cloudflare Turnstile** | Verificação anti-robô nas páginas de login, cadastro, recuperação e troca de senha (o token vai para o Supabase, que confere com a chave secreta) e em comentários e denúncias (conferido pela Function `/api/verify`) |
 | **YouTube** | Só quando o leitor clica para assistir a um vídeo: o player vem de `youtube-nocookie.com`. Antes do clique, a página carrega apenas a imagem de capa do vídeo |
 | **Supabase Storage** | Imagens enviadas pelo painel (bucket público `news-images`; só a redação envia; trocar ou apagar só a coordenação ou quem enviou) |
 | **Navegador — `localStorage`** | Sessão de login (gerenciada pelo supabase-js), `jb_theme` (tema), `jb_a11y` (tamanho do texto e alto contraste), `jb_cookies` (consentimento), `jb_history` (histórico de leitura), `jb_favs` (favoritos de visitantes, que vão para a conta no login) e `jb_drafts` (só para a redação: cópia das matérias que estão sendo escritas no editor, apagada ao salvar; até 10), `jb_ext` (cópia das últimas respostas dos serviços, para não pedir de novo a cada página), `jb_place` (cidade escolhida para a previsão, só com “Preferências”) e `jb_visit_day` (data da última visita, só com “Estatísticas”) |
@@ -250,14 +257,17 @@ Não foram encontradas falhas de XSS (todo HTML dinâmico passa por `JB.util.esc
 ### Pendências e riscos conhecidos
 
 - Configurar **SMTP próprio**, as **Redirect URLs** e o **modelo do e-mail "Reset Password" com `{{ .Token }}`** no Supabase (ver [docs/DEPLOY.md](docs/DEPLOY.md)); sem isso, leitores não recebem o e-mail de recuperação nem o de confirmação, e o e-mail não mostra o código.
-- O CAPTCHA protege só as rotas de autenticação (é o que o Supabase oferece). Comentários e denúncias exigem conta; eles, a newsletter e os anexos de denúncia (20 arquivos por conta a cada 10 min) têm limite no banco, mas não CAPTCHA; o contador de leituras não tem limite.
+- O CAPTCHA de comentários e denúncias só passa a ser **exigido** depois de cadastrar `TURNSTILE_SECRET` e `CAPTCHA_HOOK_SECRET` no Cloudflare e `jb_captcha_hook_secret` no Vault ([docs/DEPLOY.md](docs/DEPLOY.md)). A newsletter tem limite no banco, mas não CAPTCHA; o contador de leituras não tem limite.
 - Denúncia anônima não guarda nome nem e-mail, mas o Storage registra qual conta enviou cada anexo (`owner_id`), visível para a coordenação. Anexo enviado de uma denúncia que depois falhou fica órfão no bucket `report-files`.
 - Imagem do meio do texto removida durante a edição continua no bucket `news-images` (as versões anteriores ainda podem usá-la); ela só é apagada quando a matéria é excluída.
-- Quem perde o celular da verificação em duas etapas precisa que o administrador remova o fator no painel do Supabase (**Authentication → Users**).
-- Notícias sem paginação (adequado para dezenas ou poucas centenas de matérias).
-- Proteção contra senhas vazadas (HaveIBeenPwned) só existe no plano Pro do Supabase.
+- A recuperação do MFA pelo e-mail precisa do modelo **Magic Link** com `{{ .Token }}` no Supabase; quem tem a senha **e** o e-mail consegue remover o MFA se o dono não reagir em 24 horas (o dono recebe aviso e cancela entrando com o app).
+- As notícias publicadas ainda são baixadas de uma vez (as listas são paginadas só na tela); notificações e contas do painel são paginadas no servidor.
+- O bloqueio de rede (IP) atinge todos que dividem o endereço (escolas, operadoras): é complemento do banimento, com prazo de 1 a 90 dias.
+- As fontes RSS são sincronizadas manualmente pelo painel (sem agendador).
+- O Web Analytics do Cloudflare deve ficar **desligado**: o script dele é bloqueado pela CSP do site.
+- Proteção contra senhas vazadas (HaveIBeenPwned) está desligada (o Security Advisor aponta; em alguns planos só existe no Pro).
 - `supabase-js` 2.45.4 está defasado; atualizar com teste completo.
-- **Push com o site fechado** só funciona depois de cadastrar as chaves VAPID e o segredo do gancho no Cloudflare e no Vault do Supabase ([docs/DEPLOY.md](docs/DEPLOY.md)); sem isso, os avisos aparecem só no sino do site.
+- **Push com o site fechado** só funciona depois de cadastrar as chaves VAPID e o segredo do gancho no Cloudflare e no Vault do Supabase ([docs/DEPLOY.md](docs/DEPLOY.md)); sem isso, os avisos aparecem só no sino do site. O endereço do Vault já foi corrigido; faltam `VAPID_PRIVATE_KEY` e `PUSH_HOOK_SECRET` no Cloudflare. A aba Segurança do painel mostra o que falta.
 - O futebol usa a chave pública de testes da TheSportsDB: classificação só com os primeiros colocados e limite de pedidos (o cache segura o uso normal). Uma chave própria vai em `THESPORTSDB_KEY`.
 - Os materiais de exemplo do JB Educa (parte 2 do `06_exemplos_secoes.sql`) não foram inseridos no banco publicado.
 
@@ -278,7 +288,7 @@ O repositório pode ser público sem expor o portal:
 - [Bootstrap 5.3.3](https://getbootstrap.com/) — grid, navbar, offcanvas, modal, formulários e abas (licença MIT)
 - Fontes *Source Serif 4* (títulos e texto das matérias) e *Inter* (interface), servidas pelo próprio site em `assets/fonts/` (licença SIL OFL; sem pedidos ao Google)
 - Cloudflare Pages Functions — prévia de compartilhamento das páginas e matérias, `sitemap.xml`, `robots.txt`, `rss.xml`, proxy com cache dos serviços, cidade aproximada e envio das notificações push (`functions/`)
-- Fontes abertas dos serviços: [Open-Meteo](https://open-meteo.com) (tempo e cidades), [ViaCEP](https://viacep.com.br), [AwesomeAPI](https://docs.awesomeapi.com.br) (cotações), [TheSportsDB](https://www.thesportsdb.com) (futebol) e a [Wikipédia](https://pt.wikipedia.org) (Hoje na História, CC BY-SA)
+- Fontes abertas dos serviços: [Open-Meteo](https://open-meteo.com) (tempo e cidades), [ViaCEP](https://viacep.com.br), [AwesomeAPI](https://docs.awesomeapi.com.br) (cotações), [Banco Central — PTAX](https://dadosabertos.bcb.gov.br) (dólar oficial), [TheSportsDB](https://www.thesportsdb.com) (futebol) e a [Wikipédia](https://pt.wikipedia.org) (Hoje na História, CC BY-SA)
 - Animações em CSS e JavaScript próprios (`motion.css`/`motion.js`, com `IntersectionObserver`), sem bibliotecas
 - Service worker e Web App Manifest (PWA): instalação como app e leitura offline do que já foi aberto
 

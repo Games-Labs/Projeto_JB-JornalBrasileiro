@@ -67,10 +67,15 @@ async function vapidHeader(endpoint, publicKey, privateKey, subject) {
     return 'vapid t=' + head + '.' + body + '.' + b64u(sig) + ', k=' + publicKey;
 }
 
+// GET /api/push: diagnóstico para o painel (aba Segurança). Diz só SE os segredos existem, nunca o valor.
+export function onRequestGet({ env }) {
+    return json({ configured: !!(env && env.PUSH_HOOK_SECRET && env.VAPID_PRIVATE_KEY), vapid: !!(env && env.VAPID_PRIVATE_KEY), hook: !!(env && env.PUSH_HOOK_SECRET) });
+}
+
 export async function onRequestPost({ request, env }) {
     const secret = env && env.PUSH_HOOK_SECRET, priv = env && env.VAPID_PRIVATE_KEY;
-    if (!secret || !priv) return json({ error: 'push não configurado' }, 503);
-    if (!sameSecret(request.headers.get('X-JB-Hook'), secret)) return json({ error: 'não autorizado' }, 401);
+    if (!secret || !priv) { console.warn('JB push: faltam os segredos VAPID_PRIVATE_KEY/PUSH_HOOK_SECRET no Cloudflare'); return json({ error: 'push não configurado' }, 503); }
+    if (!sameSecret(request.headers.get('X-JB-Hook'), secret)) { console.warn('JB push: pedido sem o segredo certo (X-JB-Hook)'); return json({ error: 'não autorizado' }, 401); }
     let msg;
     try { msg = await request.json(); } catch (e) { return json({ error: 'pedido inválido' }, 400); }
     const subs = (Array.isArray(msg.subs) ? msg.subs : []).filter(s => s && PUSH_HOSTS.test(String(s.endpoint || ''))).slice(0, MAX_SUBS);
@@ -78,9 +83,13 @@ export async function onRequestPost({ request, env }) {
     const payload = JSON.stringify({ title: String(msg.title || 'Jornal Brasileiro').slice(0, 200), body: String(msg.body || '').slice(0, 300), url, tag: String(msg.tag || '').slice(0, 80) });
     const publicKey = (env && env.VAPID_PUBLIC_KEY) || DEFAULT_PUBLIC;
     const subject = new URL(request.url).origin;
-    const gone = [];
+    const gone = [], failed = {};
     let sent = 0;
+    // Falhas contadas por motivo (status HTTP do serviço de push ou erro local) e registradas no log
+    // da Function (Cloudflare > Pages > Functions > Real-time logs), sem endereço nem chave do aparelho.
+    const fail = (why, host) => { failed[why] = (failed[why] || 0) + 1; console.warn('JB push: falha ' + why + ' em ' + host); };
     await Promise.all(subs.map(async s => {
+        const host = new URL(s.endpoint).host;
         try {
             const bodyBytes = await encrypt(payload, s.p256dh, s.auth);
             const r = await fetch(s.endpoint, {
@@ -90,7 +99,8 @@ export async function onRequestPost({ request, env }) {
             });
             if (r.status === 404 || r.status === 410) gone.push(s.endpoint);
             else if (r.ok) sent++;
-        } catch (e) { /* aparelho com chave inválida ou serviço fora do ar: tenta na próxima */ }
+            else fail('HTTP ' + r.status, host);   // 400/403 = chave VAPID diferente da usada na inscrição
+        } catch (e) { fail(String(e && e.message || 'erro').slice(0, 80), host); }   // chave inválida ou serviço fora do ar
     }));
     if (gone.length) {
         const base = String((env && env.SUPABASE_URL) || DEFAULT_SUPABASE_URL).replace(/\/$/, '');
@@ -99,5 +109,5 @@ export async function onRequestPost({ request, env }) {
             await fetch(base + '/rest/v1/rpc/push_gone', { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_secret: secret, p_endpoints: gone }) });
         } catch (e) { }
     }
-    return json({ sent, gone: gone.length });
+    return json({ sent, gone: gone.length, failed });
 }

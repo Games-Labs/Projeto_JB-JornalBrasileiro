@@ -2,7 +2,9 @@
    Serviços com dados de fontes externas, sempre com cache (JB.Ext em storage.js + /api/ext na Cloudflare):
      Previsão do tempo  Open-Meteo (open-meteo.com), cidade pelo CEP (ViaCEP), pela busca ou pela
                         localização aproximada da conexão (só com o consentimento "Localização aproximada")
-     Cotações           AwesomeAPI (economia.awesomeapi.com.br): moedas e criptomoedas contra o real
+     Cotações           AwesomeAPI (economia.awesomeapi.com.br): moedas e criptomoedas contra o real;
+                        dólar oficial pela PTAX do Banco Central (olinda.bcb.gov.br), também usado quando a
+                        AwesomeAPI falha
      Futebol            TheSportsDB: jogos, resultados, classificação e competições
      Hoje na História   Wikipédia em português ("Neste dia")
    Usado pela capa (widgets) e pelas páginas tempo.html, cotacoes.html, futebol.html e
@@ -19,7 +21,7 @@
     const TZ = 'America/Sao_Paulo';
     const fmtTime = ms => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
     const fmtDay = ms => new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: TZ });
-    const updated = (res, source) => '<p class="svc-updated">' + (res.stale ? '<strong>Sem conexão agora:</strong> mostrando a última cópia, de ' : 'Atualizado às ') +
+    const updated = (res, source) => '<p class="svc-updated">' + (res.stale ? '<strong>Fonte indisponível agora:</strong> mostrando a última cópia, de ' : 'Atualizado às ') +
         esc(fmtTime(res.at)) + (res.stale || fmtDay(res.at) !== fmtDay(Date.now()) ? ' de ' + esc(fmtDay(res.at)) : '') + ' · Fonte: ' + source + '</p>';
     const failBox = what => '<div class="alert alert-warning small mb-0" role="alert">Não foi possível carregar ' + esc(what) + ' agora. <button type="button" class="btn btn-sm btn-outline-dark ms-1" data-jb-reload>Tentar de novo</button></div>';
     const thirdParty = () => Cookies.allows('external');
@@ -189,16 +191,49 @@
     const change = r => { const p = Number(r.pctChange) || 0; return '<span class="rate-chg ' + (p > 0 ? 'is-up' : p < 0 ? 'is-down' : '') + '">' + (p > 0 ? '▲' : p < 0 ? '▼' : '•') + ' ' + num(Math.abs(p), 2) + '%<span class="visually-hidden">' + (p > 0 ? ' de alta' : p < 0 ? ' de queda' : '') + ' no dia</span></span>'; };
     const rateAt = rows => { const t = Math.max.apply(null, rows.map(r => Number(r.timestamp) * 1000).filter(isFinite)); return isFinite(t) && t > 0 ? t : null; };
 
+    /* PTAX (Banco Central): taxa oficial do dólar comercial, publicada uma vez por dia útil (por volta
+       das 13h). A Function pede os últimos 10 dias e fica com a mais recente: fim de semana e feriado
+       mostram o último dia útil, sempre com a data da cotação à vista. */
+    const PTAX_SRC = '<a href="https://dadosabertos.bcb.gov.br/dataset/dolar-americano-usd-todos-os-boletins-diarios" target="_blank" rel="noopener noreferrer">Banco Central (PTAX)</a>';
+    function ptaxOf(res) {
+        const v = res && res.data && Array.isArray(res.data.value) ? res.data.value[0] : null;
+        if (!v) return null;
+        const buy = Number(v.cotacaoCompra), sell = Number(v.cotacaoVenda);
+        const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(v.dataHoraCotacao || ''));
+        if (!m || !(buy > 0 && buy < 100) || !(sell > 0 && sell < 100)) return null;   // resposta fora do formato: não mostra
+        const day = m[1] + '-' + m[2] + '-' + m[3];
+        return { buy, sell, day, label: m[3] + '/' + m[2] + '/' + m[1], time: m[4] + 'h' + m[5], today: day === new Date().toLocaleDateString('en-CA', { timeZone: TZ }), stale: !!res.stale };
+    }
+    const brl4 = v => 'R$\u00a0' + num(v, 4);   // a PTAX é publicada com 4 casas
+    const ptaxWhen = p => p.today ? 'Fechamento de hoje (' + p.label + ', ' + p.time + ')' : 'Último dia útil com cotação: ' + p.label + ' (' + p.time + ')';
+
     async function ratesWidget(box) {
         if (!box) return;
         box.innerHTML = util.loadingHTML('Carregando cotações…');
-        const res = await Ext.get('rates');
-        const rows = res ? rateRows(res.data) : [];
-        if (!rows.length) { box.innerHTML = failBox('as cotações'); return; }
+        const [res, pt] = await Promise.all([Ext.get('rates'), Ext.get('ptax')]);
+        const rows = res ? rateRows(res.data) : [], ptax = ptaxOf(pt);
+        if (!rows.length && !ptax) { box.innerHTML = failBox('as cotações'); return; }
+        const more = '<a href="' + R + 'pages/cotacoes.html">Todas as moedas e criptomoedas</a>';
+        if (!rows.length) {   // AwesomeAPI fora do ar: fica o dólar oficial, com a data dele
+            box.innerHTML = '<ul class="rates-mini"><li><span class="rate-name">Dólar comercial (PTAX)<small class="d-block text-muted">' + esc(ptaxWhen(ptax)) + '</small></span><strong>' + esc(brl4(ptax.sell)) + '</strong><span class="rate-chg">venda</span></li></ul>' +
+                '<div class="svc-foot">' + more + '<p class="svc-updated">As demais moedas estão indisponíveis agora. Fonte: ' + PTAX_SRC + '</p></div>';
+            return;
+        }
         const pick = ['USD', 'EUR', 'BTC'].map(c => rows.find(r => r.code === c)).filter(Boolean);
         const at = rateAt(rows);
         box.innerHTML = '<ul class="rates-mini">' + pick.map(r => '<li><span class="rate-name">' + esc(CURRENCY[r.code][0]) + '</span><strong>' + esc(brl(r.bid)) + '</strong>' + change(r) + '</li>').join('') + '</ul>' +
-            '<div class="svc-foot"><a href="' + R + 'pages/cotacoes.html">Todas as moedas e criptomoedas</a>' + updated({ at: at || res.at, stale: res.stale }, 'AwesomeAPI') + '</div>';
+            '<div class="svc-foot">' + more + updated({ at: at || res.at, stale: res.stale }, 'AwesomeAPI') +
+            (ptax ? '<p class="svc-updated">Dólar oficial (PTAX, ' + esc(ptax.label) + '): ' + esc(brl4(ptax.sell)) + ' na venda.</p>' : '') + '</div>';
+    }
+
+    function paintPtax(box, pt) {
+        if (!box) return;
+        const p = ptaxOf(pt);
+        if (!p) { box.innerHTML = failBox('a cotação oficial do Banco Central'); return; }
+        box.innerHTML = '<dl class="ptax-values"><div><dt>Compra</dt><dd>' + esc(brl4(p.buy)) + '</dd></div><div><dt>Venda</dt><dd>' + esc(brl4(p.sell)) + '</dd></div></dl>' +
+            '<p class="small mb-1"><strong>' + esc(ptaxWhen(p)) + '</strong></p>' +
+            (p.stale ? '<p class="small text-warning-emphasis mb-1">O Banco Central não respondeu agora: esta é a última cotação obtida.</p>' : '') +
+            '<p class="svc-updated">Taxa de referência do dólar comercial, publicada uma vez por dia útil. Fonte: ' + PTAX_SRC + '</p>';
     }
 
     function initCotacoes() {
@@ -215,6 +250,7 @@
         }
         async function render(force) {
             box.innerHTML = util.loadingHTML('Carregando cotações…'); cbox.innerHTML = '';
+            Ext.get('ptax', {}, { force }).then(pt => paintPtax($('ptax-main'), pt));
             const res = await Ext.get('rates', {}, { force });
             rows = res ? rateRows(res.data) : [];
             if (!rows.length) { box.innerHTML = failBox('as cotações'); return; }

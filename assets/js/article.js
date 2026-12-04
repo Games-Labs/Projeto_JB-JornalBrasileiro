@@ -266,12 +266,23 @@ JB.ready.then(function () {
     // Só quem tem conta comenta (o banco recusa visitantes): sempre com o nome da conta
     const form = document.getElementById('comment-form'), gate = document.getElementById('comment-gate');
     const here = encodeURIComponent('noticia.html?id=' + n.id);
-    form.addEventListener('submit', e => {
+    // CAPTCHA conferido no servidor (migração 12): o widget só carrega para quem pode comentar
+    let captcha = null, sending = false;
+    const cErr = document.getElementById('comment-err');
+    form.addEventListener('submit', async e => {
         e.preventDefault();
+        if (sending) return;
+        cErr.hidden = true;
         if (!form.checkValidity()) { form.classList.add('was-validated'); return; }
-        if (!Comments.add(n.id, { text: form.elements.text.value.trim() })) return;
-        form.elements.text.value = ''; form.classList.remove('was-validated');
-        renderComments();
+        const btn = form.querySelector('button[type=submit]');
+        sending = true; btn.disabled = true;
+        try {
+            const pass = await JB.Captcha.pass('comment', captcha);
+            if (!pass.ok) { cErr.textContent = pass.error; cErr.hidden = false; return; }
+            if (!Comments.add(n.id, { text: form.elements.text.value.trim() })) return;
+            form.elements.text.value = ''; form.classList.remove('was-validated');
+            renderComments();
+        } finally { sending = false; btn.disabled = false; }
     });
     if (!me) {
         gate.innerHTML = '<p class="mb-2">Para comentar, entre na sua conta. É de graça e leva um minuto.</p>' +
@@ -283,6 +294,7 @@ JB.ready.then(function () {
     } else {
         document.getElementById('c-as').innerHTML = 'Comentando como <strong>' + esc(me.name) + '</strong>.';
         form.hidden = false;
+        captcha = JB.Captcha.mount(form.querySelector('[data-captcha]'));
     }
     document.getElementById('comments-wrap').hidden = false;
     list.innerHTML = util.loadingHTML('Carregando comentários…');

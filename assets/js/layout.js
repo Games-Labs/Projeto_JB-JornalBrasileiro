@@ -9,7 +9,7 @@
    ========================================================= */
 (function () {
     'use strict';
-    const { Auth, News, Cookies, Theme, A11y, Newsletter, CATEGORIES, util } = JB;
+    const { Auth, News, Cookies, Theme, A11y, Newsletter, Notifications, CATEGORIES, util } = JB;
     const { esc, root } = util;
     const R = root();
     const page = document.body.dataset.page || '';
@@ -403,15 +403,73 @@
         const f = screen.querySelector('a, button'); if (f) f.focus();
     }
 
+    /* ---------- Aparência do site (aba Aparência do painel, migração 12) ----------
+       JB Educa oculto: os links somem pelo CSS (html.jb-no-educa) e a página da divisão mostra um aviso
+       para o público (a equipe continua vendo, com uma nota). Decoração temática: só enfeite no CSS
+       (html[data-decoration]), desligado no alto contraste e sem animação com movimento reduzido.
+       Mensagem: só texto, escapado. Nada disso esconde conteúdo do banco: é só a tela. */
+    const DECO_LABEL = { natal: 'Natal', 'ano-novo': 'Ano-novo', carnaval: 'Carnaval', pascoa: 'Páscoa', junina: 'Festa junina', independencia: 'Independência' };
+    function appearance(st) {
+        if (!st) return;
+        const html = document.documentElement;
+        html.classList.toggle('jb-no-educa', st.educa === false);
+        if (st.educa === false && page === 'educa' && main) {
+            if (Auth.isStaff()) {
+                const note = document.createElement('div');
+                note.className = 'alert alert-warning'; note.setAttribute('role', 'status');
+                note.textContent = 'O JB Educa está oculto para o público (aba Aparência do painel). Só a equipe vê esta página.';
+                main.prepend(note);
+            } else {
+                main.innerHTML = '<div class="container py-5"><div class="panel-box text-center mx-auto educa-off"><h1 class="h3">JB Educa indisponível no momento</h1>' +
+                    '<p class="mb-3">A seção de aulas e exercícios está temporariamente fora do ar. Volte mais tarde.</p><a class="btn btn-primary" href="' + R + 'index.html">Ir para a capa</a></div></div>';
+            }
+        }
+        if (st.decoration && DECO_LABEL[st.decoration]) {
+            html.dataset.decoration = st.decoration;
+            const top = document.getElementById('site-top');
+            if (top && !top.querySelector('.deco-strip')) top.insertAdjacentHTML('beforeend', '<div class="deco-strip" aria-hidden="true"></div>');
+        }
+        if (st.banner) {
+            const top = document.getElementById('site-top');
+            if (top && !document.getElementById('site-banner')) {
+                top.insertAdjacentHTML('beforeend', '<div class="site-banner" id="site-banner" role="note"><div class="container-fluid px-3 px-xxl-4">' +
+                    (st.decoration && DECO_LABEL[st.decoration] ? '<span class="site-banner-tag">' + esc(DECO_LABEL[st.decoration]) + '</span>' : '') +
+                    '<span>' + esc(st.banner) + '</span></div></div>');
+            }
+        }
+    }
+    JB.ui.appearance = appearance;   // prévia na aba Aparência
+
+    /* ---------- Sair da conta ----------
+       Delegado e registrado na hora: o botão do menu é desenhado depois (JB.authReady) e um erro em
+       outra parte do cabeçalho não pode deixá-lo sem ação (foi o que aconteceu com o sino). Depois de
+       sair, vai sempre para a capa com location.replace: "Voltar" não reabre a página da conta. */
+    const PRIVATE = ['admin', 'central', 'perfil', 'seguranca'].includes(page);
+    let leaving = false;
+    async function signOut(btn) {
+        if (leaving) return;
+        leaving = true;
+        if (btn) btn.disabled = true;
+        try { await Auth.logout(); } catch (e) { console.error(e); }
+        location.replace(R + 'index.html');
+    }
+    document.addEventListener('click', e => { const b = e.target.closest('#jb-logout'); if (b) signOut(b); });
+    // Saiu em outra aba: as páginas da conta voltam para a capa; as demais recarregam como visitante
+    document.addEventListener('jb:signed-out', () => {
+        if (leaving || !Auth.current()) return;
+        leaving = true;
+        if (PRIVATE) location.replace(R + 'index.html'); else location.reload();
+    });
+    // Página da conta restaurada do histórico (bfcache) depois de sair: não mostra os dados antigos
+    window.addEventListener('pageshow', e => { if (e.persisted && PRIVATE) location.reload(); });
+
     /* ---------- Partes que dependem de dados ---------- */
     JB.authReady.then(() => {
         if (mfaGate()) return;
-        JB.Site.status().then(lockdown, () => { });
+        JB.Site.status().then(st => { lockdown(st); try { appearance(st); } catch (e) { console.error('Aparência do site', e); } }, () => { });
         document.getElementById('userArea').innerHTML = userArea();
         accountNotice();
-        initNotifs();
-        const out = document.getElementById('jb-logout');
-        if (out) out.addEventListener('click', async () => { out.disabled = true; await Auth.logout(); location.href = R + 'index.html'; });
+        try { initNotifs(); } catch (e) { console.error('Sino de notificações', e); }
     });
     JB.ready.then(fillTicker);
 

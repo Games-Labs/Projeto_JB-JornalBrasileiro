@@ -8,6 +8,9 @@
      admin-equipe.html       Equipe, cargos e selos de perfil (coordenação)
      admin-selos-tags.html   Catálogo de selos e tags (coordenação)
      admin-seguranca.html    Lockdown, proteções, MFA da equipe, push e auditoria (coordenação)
+     admin-usuarios.html     Contas e banimentos; bloqueio de rede só para administradores (coordenação)
+     admin-aparencia.html    JB Educa visível, decoração e mensagem com agenda (coordenação vê; admin muda)
+     admin-rss.html          Integrações RSS (coordenação cadastra; admin aprova)
    Cada página diz qual é em <body data-admin="...">. O que cada cargo vê depende de JB.Auth (admin,
    coordenador, jornalista, professor). Esconder partes aqui é só interface: quem impede um jornalista
    de publicar, ou um leitor de ler denúncias, são as políticas RLS e as funções do Supabase. */
@@ -58,14 +61,17 @@ JB.authReady.then(function () {
         comentarios: '<path d="M20.5 12a8.5 8.5 0 0 1-12.4 7.5L3.5 20.5l1-4.4A8.5 8.5 0 1 1 20.5 12z"/>',
         denuncias: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
         equipe: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
-        seguranca: '<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>'
+        seguranca: '<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+        usuarios: '<circle cx="10" cy="8" r="3.8"/><path d="M3 20.5a7 7 0 0 1 11.5-5.4M16 15.5l4.5 4.5M20.5 15.5 16 20"/>',
+        rss: '<path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/><circle cx="6" cy="18" r="1.5"/>',
+        aparencia: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.9 1.4-2l-.4-1a1.6 1.6 0 0 1 1.5-2.2h2A4 4 0 0 0 20.5 11 8 8 0 0 0 12 3.5z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>'
     };
     // [id, endereço, nome, só coordenação]
     const NAV = [
         ['Redação', [['geral', 'admin.html', 'Visão geral'], ['materias', 'admin-materias.html', 'Matérias'], ['escrever', 'editor.html' + (Auth.role() === 'professor' ? '?divisao=educa' : ''), Auth.role() === 'professor' ? 'Novo material' : 'Escrever matéria']]],
-        ['Conteúdo', [['autores', 'admin-autores.html', 'Autores', true], ['selos', 'admin-selos-tags.html', 'Selos e tags', true]]],
-        ['Público', [['audiencia', 'admin-audiencia.html', 'Audiência e visitas'], ['comentarios', 'admin-comentarios.html', 'Comentários', true], ['denuncias', 'admin-denuncias.html', 'Denúncias', true]]],
-        ['Administração', [['equipe', 'admin-equipe.html', 'Equipe e cargos', true], ['seguranca', 'admin-seguranca.html', 'Segurança', true]]]
+        ['Conteúdo', [['autores', 'admin-autores.html', 'Autores', true], ['selos', 'admin-selos-tags.html', 'Selos e tags', true], ['rss', 'admin-rss.html', 'Integrações RSS', true]]],
+        ['Público', [['audiencia', 'admin-audiencia.html', 'Audiência e visitas'], ['comentarios', 'admin-comentarios.html', 'Comentários', true], ['denuncias', 'admin-denuncias.html', 'Denúncias', true], ['usuarios', 'admin-usuarios.html', 'Contas e banimentos', true]]],
+        ['Administração', [['equipe', 'admin-equipe.html', 'Equipe e cargos', true], ['aparencia', 'admin-aparencia.html', 'Aparência do site', true], ['seguranca', 'admin-seguranca.html', 'Segurança', true]]]
     ];
     const ico = k => '<svg class="admin-nav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICO[k] + '</svg>';
     $('admin-nav').innerHTML = '<div class="admin-nav-who">' + util.avatarHTML(me, 'avatar-sm') + '<span><strong>' + esc(me.name) + '</strong><small>' + esc(util.roleLabel(me.role)) + ' ' + util.sealHTML(me.role) + '</small></span></div>' +
@@ -86,7 +92,7 @@ JB.authReady.then(function () {
     if (roleNote) roleNote.innerHTML = util.sealHTML(me.role) + ' Você entrou como <strong>' + esc(util.roleLabel(me.role)) + '</strong>. ' + esc(ROLE_NOTES[me.role] || '');
 
     // Página só da coordenação aberta por jornalista/professor
-    const EDITOR_ONLY = ['autores', 'selos', 'comentarios', 'denuncias', 'equipe', 'seguranca'];
+    const EDITOR_ONLY = ['autores', 'selos', 'comentarios', 'denuncias', 'equipe', 'seguranca', 'usuarios', 'aparencia', 'rss'];
     const blocked = EDITOR_ONLY.includes(section) && !editor;
 
     // Cargo trocado (ou conta removida da equipe) por outra pessoa enquanto o painel está aberto:
@@ -199,12 +205,16 @@ JB.authReady.then(function () {
             if (util.isScheduled(n)) return '<span class="badge status-badge bg-info text-dark" title="Publica em ' + esc(util.fmtDate(n.date)) + '">Agendada · ' + esc(hm(n.date)) + '</span>';
             return '<span class="badge status-badge ' + (util.isPublished(n) ? 'bg-success' : 'bg-secondary') + '">' + esc(STATUS[n.status || 'publicada']) + '</span>';
         }
+        let newsPage = 1;
+        const NEWS_PAGE = 20;
         function renderNews() {
             const all = News.everything();
             const q = $('news-q').value.trim().toLowerCase(), st = $('news-status').value, kd = $('news-kind').value, dv = $('news-division').value, mine = $('news-mine').checked;
             const list = all.filter(n => (!q || (n.title + ' ' + util.bylineNames(n).join(' ') + ' ' + (n.tags || []).join(' ')).toLowerCase().includes(q)) &&
                 (!st || (st === 'producao' ? producing(n) : statusOf(n) === st)) && (!kd || (n.kind || 'noticia') === kd) && (!dv || util.divisionOf(n) === dv) && (!mine || Auth.isOwnNews(n)));
-            tbody.innerHTML = list.map(n =>
+            const pg = util.paginate(list, newsPage, NEWS_PAGE); newsPage = pg.page;
+            $('news-pager').innerHTML = util.pagerHTML(pg.page, pg.pages, 'Páginas da lista de matérias');
+            tbody.innerHTML = pg.items.map(n =>
                 '<tr><td><img class="admin-thumb" src="' + esc(util.imgSrc(n)) + '" alt="" loading="lazy"></td>' +
                 '<td><a href="' + esc(util.articleUrl(n)) + '">' + esc(n.title) + '</a>' + (n.featured ? ' <span class="badge bg-primary">Manchete</span>' : '') + (util.divisionOf(n) === 'educa' ? ' <span class="badge division-badge-educa">JB Educa</span>' : '') +
                 (n.video ? ' <span class="badge text-bg-dark">Vídeo</span>' : '') + (Auth.isOwnNews(n) ? ' <span class="badge mine-badge">Sua</span>' : '') + (util.newsBadgesHTML(n) ? ' ' + util.newsBadgesHTML(n) : '') +
@@ -221,7 +231,12 @@ JB.authReady.then(function () {
             $('news-count').textContent = list.length === all.length ? plural(all.length, 'matéria', 'matérias') : list.length + ' de ' + all.length + ' matérias';
             navCount('materias', all.length);
         }
-        ['news-q', 'news-status', 'news-kind', 'news-division', 'news-mine'].forEach(id => $(id).addEventListener('input', renderNews));
+        ['news-q', 'news-status', 'news-kind', 'news-division', 'news-mine'].forEach(id => $(id).addEventListener('input', () => { newsPage = 1; renderNews(); }));
+        $('news-pager').addEventListener('click', e => {
+            const b = e.target.closest('[data-page]'); if (!b) return;
+            newsPage = +b.dataset.page; renderNews();
+            tbody.closest('table').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
 
         tbody.addEventListener('click', async e => {
             const del = e.target.closest('[data-del]'), adv = e.target.closest('[data-adv]'), hist = e.target.closest('[data-hist]');
@@ -633,27 +648,6 @@ JB.authReady.then(function () {
        Segurança: lockdown, proteções, MFA da equipe, push e auditoria (coordenador/admin)
        ===================================================================== */
     function initSecurity() {
-        const ACTIONS = {
-            'news.create': 'criou a matéria', 'news.status': 'mudou o status de', 'news.edit': 'editou', 'news.delete': 'excluiu a matéria', 'news.featured': 'pôs na manchete',
-            'comment.moderate': 'apagou um comentário em', 'report.delete': 'apagou a denúncia', 'author.create': 'cadastrou o autor', 'author.edit': 'editou o autor', 'author.delete': 'excluiu o autor',
-            'role.change': 'mudou o cargo de', 'account.login': 'entrou na conta', 'account.mfa.enabled': 'ativou a verificação em duas etapas', 'account.mfa.disabled': 'removeu um app autenticador',
-            'account.mfa.verified': 'confirmou o código do app autenticador', 'account.password.changed': 'trocou a senha', 'account.age_confirmed': 'confirmou a idade',
-            'account.underage_deleted': 'teve a conta apagada (menor de ' + JB.MIN_AGE + ' anos)', 'account.deleted': 'excluiu a própria conta',
-            'badge.change': 'mudou os selos de', 'news.editors': 'mudou os colaboradores de', 'site.lockdown_on': 'LIGOU o', 'site.lockdown_off': 'desligou o',
-            'tag.create': 'criou a tag', 'tag.edit': 'editou a tag', 'tag.delete': 'excluiu a tag', 'badge.create': 'criou o selo', 'badge.edit': 'editou o selo', 'badge.delete': 'excluiu o selo'
-        };
-        const badgeList = l => (l || []).map(b => JB.BADGES[b] ? JB.BADGES[b].label : b).join(', ') || 'nenhum';
-        function auditDetail(a) {
-            const d = a.details || {};
-            if (a.action === 'news.status') return (STATUS[d.from] || d.from) + ' → ' + (STATUS[d.to] || d.to);
-            if (a.action === 'role.change') return util.roleLabel(d.from) + ' → ' + util.roleLabel(d.to);
-            if (a.action === 'comment.moderate') return 'comentário de ' + (d.autor || '?');
-            if (a.action === 'badge.change') return badgeList(d.from) + ' → ' + badgeList(d.to);
-            if (a.action === 'news.editors') return (d.names || []).length ? 'agora: ' + d.names.join(', ') : 'sem colaboradores';
-            if (a.action === 'site.lockdown_on' && d.message) return 'mensagem: ' + d.message;
-            if (a.action === 'account.login' || a.action === 'account.mfa.verified') return d.aal === 'aal2' ? 'com verificação em duas etapas' : 'só com a senha';
-            return '';
-        }
         let auditLast = null;
         async function loadAudit(more) {
             if (!more) { auditLast = null; $('audit-rows').innerHTML = util.loadingHTML('Carregando auditoria…'); }
@@ -670,7 +664,29 @@ JB.authReady.then(function () {
             const check = (state, title, text) => '<li class="sec-' + state + '"><span class="sec-dot" aria-hidden="true"></span><div><strong>' + esc(title) + '</strong> <span class="visually-hidden">(' + (state === 'ok' ? 'ok' : state === 'warn' ? 'atenção' : 'problema') + ')</span><div class="small">' + text + '</div></div></li>';
             $('sec-checks').innerHTML = util.loadingHTML('Verificando…'); $('sec-staff').innerHTML = util.loadingHTML();
             if (JB.mode === 'local') { $('sec-checks').innerHTML = '<li class="small text-muted">No modo de demonstração local não há servidor para verificar.</li>'; $('sec-staff').innerHTML = ''; return; }
-            const [ov, cap, google] = await Promise.all([JB.Security.overview(), JB.Security.captchaEnforced(), JB.Security.googleEnabled()]);
+            // /api/push (GET) diz se os segredos do Cloudflare existem; fora do Cloudflare não responde (null)
+            const pushCf = fetch(util.root() + 'api/push', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+            const verifyCf = fetch(util.root() + 'api/verify', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+            const [ov, cap, google, cf, vf] = await Promise.all([JB.Security.overview(), JB.Security.captchaEnforced(), JB.Security.googleEnabled(), pushCf, verifyCf]);
+            // CAPTCHA de comentários e denúncias, conferido no servidor (/api/verify + Vault jb_captcha_hook_secret)
+            const serverCaptcha = () => {
+                if (!ov || !('captcha_server' in ov)) return '';
+                if (ov.captcha_server && vf && vf.configured) return check('ok', 'CAPTCHA em comentários e denúncias', 'Conferido no servidor: o banco só aceita um comentário ou denúncia depois que a Function /api/verify validou o desafio.');
+                if (ov.captcha_server && vf && !vf.configured) return check('bad', 'CAPTCHA em comentários e denúncias', 'O banco exige (segredo jb_captcha_hook_secret no Vault), mas faltam TURNSTILE_SECRET e/ou CAPTCHA_HOOK_SECRET no Cloudflare: comentários e denúncias estão sendo RECUSADOS. Cadastre e publique de novo (docs/DEPLOY.md).');
+                if (ov.captcha_server) return check('warn', 'CAPTCHA em comentários e denúncias', 'O banco exige; a parte do Cloudflare (/api/verify) só pode ser conferida no site publicado.');
+                return check('warn', 'CAPTCHA em comentários e denúncias', 'O desafio aparece, mas o banco ainda não exige (falta o segredo jb_captcha_hook_secret no Vault e as variáveis TURNSTILE_SECRET e CAPTCHA_HOOK_SECRET no Cloudflare; docs/DEPLOY.md).' + (vf && vf.configured ? ' O Cloudflare já está pronto.' : ''));
+            };
+            const moderation = () => !ov || !('bans_active' in ov) ? '' : check(ov.mfa_recoveries_pending ? 'warn' : 'ok', 'Moderação de contas',
+                esc(plural(ov.bans_active || 0, 'conta banida', 'contas banidas') + ' · ' + plural(ov.ip_blocks_active || 0, 'rede bloqueada', 'redes bloqueadas') + ' · ' +
+                    plural(ov.mfa_recoveries_pending || 0, 'recuperação sem app pendente', 'recuperações sem app pendentes') + '.') + ' <a href="admin-usuarios.html">Contas e banimentos</a>');
+            const pushCheck = () => {
+                if (!ov || !('push_ready' in ov)) return '';
+                const devices = esc((ov.push_devices || 0) + ' aparelho(s) inscrito(s).');
+                if (!ov.push_ready) return check('warn', 'Notificações push', 'Os avisos aparecem no sino do site, mas o envio com o site fechado não está configurado: faltam os segredos do Vault (jb_push_hook_url e jb_push_hook_secret) e as variáveis VAPID_PRIVATE_KEY e PUSH_HOOK_SECRET no Cloudflare (docs/DEPLOY.md).');
+                if (cf && !cf.configured) return check('bad', 'Notificações push', devices + ' O Vault está pronto, mas faltam no Cloudflare (Settings &gt; Variables and Secrets): ' + [cf.vapid ? '' : 'VAPID_PRIVATE_KEY', cf.hook ? '' : 'PUSH_HOOK_SECRET'].filter(Boolean).join(' e ') + '. Depois de cadastrar, publique de novo.');
+                if (ov.push_hook_ok === false) return check('bad', 'Notificações push', devices + ' O segredo jb_push_hook_url do Vault não aponta para este site (' + esc(location.origin) + '/api/push). Corrija no SQL Editor (docs/DEPLOY.md).');
+                return check(cf ? 'ok' : 'warn', 'Notificações push', devices + (cf ? ' Vault e Cloudflare configurados: alertas chegam também com o site fechado.' : ' Vault pronto; a parte do Cloudflare só pode ser conferida no site publicado.'));
+            };
             const staff = (ov && ov.staff) || [];
             const noMfa = staff.filter(s => !s.mfa);
             $('sec-checks').innerHTML = [
@@ -682,8 +698,9 @@ JB.authReady.then(function () {
                 check('ok', 'Senhas', 'O site pede ' + JB.PASSWORD_MIN + '+ caracteres com minúscula, maiúscula, número e símbolo. Mantenha o mesmo no Supabase (Authentication &gt; Sign In / Providers &gt; Email).'),
                 check(google ? 'ok' : 'warn', 'Login com o Google', google ? 'Ativo no Supabase.' : 'Desligado: configure em Authentication &gt; Sign In / Providers &gt; Google (veja docs/DEPLOY.md). O botão só aparece quando estiver ligado.'),
                 check('ok', 'Limites contra abuso', 'Senha errada: espera crescente no site + limite por IP do Supabase. Comentários, denúncias e newsletter têm limite por minuto no banco.'),
-                ov && 'push_ready' in ov ? (ov.push_ready ? check('ok', 'Notificações push', esc(ov.push_devices + ' aparelho(s) inscrito(s). Alertas de segurança chegam também com o site fechado.'))
-                    : check('warn', 'Notificações push', 'Os avisos aparecem no sino do site, mas o envio com o site fechado não está configurado: faltam os segredos do Vault (jb_push_hook_url e jb_push_hook_secret) e as variáveis VAPID_PRIVATE_KEY e PUSH_HOOK_SECRET no Cloudflare (docs/DEPLOY.md).')) : '',
+                serverCaptcha(),
+                pushCheck(),
+                moderation(),
                 ov ? check('ok', 'Contas', esc(ov.accounts + ' conta(s); ' + ov.with_mfa + ' com MFA; ' + ov.audit_24h + ' registro(s) de auditoria nas últimas 24 h.')) : ''
             ].join('');
             $('sec-staff').innerHTML = ov === null ? failed('a lista da equipe') : staff.map(s => '<div class="d-flex justify-content-between gap-2 border-bottom py-1 small"><span>' + esc(s.name) + ' <span class="opacity-75">(' + esc(util.roleLabel(s.role)) + ')</span></span>' +
@@ -747,8 +764,308 @@ JB.authReady.then(function () {
         }
     }
 
+    /* =====================================================================
+       Contas e banimentos (coordenação; bloqueio de rede só administrador)
+       A lista vem paginada do banco (admin_users). Quem pode banir quem é decidido pelo banco
+       (can_moderate: coordenação só leitores; administração todos menos administradores; ninguém a si).
+       ===================================================================== */
+    function initUsers() {
+        const admin = Auth.isAdmin(), PAGE = 25;
+        let page = 1, query = '', filter = '', rows = [];
+        const tbody = $('acct-rows');
+        const when = d => d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+        const DAYS = '<option value="1">1 dia</option><option value="3">3 dias</option><option value="7" selected>7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option>';
+        // Espelho de can_moderate só para a interface (o banco confere de novo)
+        const canBan = u => u.id !== me.id && u.role !== 'admin' && (admin || u.role === 'leitor');
+        const banText = b => b.until ? 'Banida até ' + when(b.until) : 'Banida (permanente)';
+        function flags(u) {
+            const f = [];
+            if (u.ban) f.push('<span class="acct-flag is-bad">' + esc(banText(u.ban)) + '</span>');
+            if (!u.ageOk) f.push('<span class="acct-flag">idade pendente</span>');
+            if (util.isStaffRole(u.role) && !u.mfa) f.push('<span class="acct-flag is-bad">sem MFA</span>');
+            else if (u.mfa) f.push('<span class="acct-flag">MFA</span>');
+            if (u.sessions) f.push('<span class="acct-flag">' + esc(plural(u.sessions, 'sessão', 'sessões')) + '</span>');
+            return f.join('') || '<span class="small text-muted">—</span>';
+        }
+        async function load() {
+            tbody.innerHTML = '<tr><td colspan="5">' + util.loadingHTML('Carregando contas…') + '</td></tr>';
+            const r = await JB.Moderation.users({ query, filter, limit: PAGE, offset: (page - 1) * PAGE });
+            if (!r.ok) { tbody.innerHTML = '<tr><td colspan="5">' + (r.missing ? '<p class="small text-muted mb-0">' + esc(r.error) + '</p>' : failed('as contas')) + '</td></tr>'; $('acct-pager').innerHTML = ''; return; }
+            const pages = Math.max(1, Math.ceil(r.total / PAGE));
+            if (page > pages && r.total) { page = pages; return load(); }
+            rows = r.rows;
+            $('acct-count').textContent = r.total ? plural(r.total, 'conta encontrada', 'contas encontradas') + (pages > 1 ? ' · mostrando ' + ((page - 1) * PAGE + 1) + '–' + Math.min(page * PAGE, r.total) : '') : '';
+            tbody.innerHTML = rows.map(u => '<tr data-row="' + esc(u.id) + '"><td><strong>' + esc(u.name || 'Sem nome') + '</strong>' + (u.id === me.id ? ' <span class="badge mine-badge">Você</span>' : '') +
+                (u.email ? '<div class="acct-email">' + esc(u.email) + '</div>' : '') + '</td><td>' + esc(util.roleLabel(u.role)) + '</td><td>' + flags(u) + '</td>' +
+                '<td class="small text-nowrap">' + esc(when(u.lastSignIn) || 'nunca') + '</td>' +
+                '<td class="text-end"><button type="button" class="btn btn-sm btn-outline-dark" data-detail="' + esc(u.id) + '" aria-expanded="false">Detalhes</button></td></tr>').join('') ||
+                '<tr><td colspan="5" class="text-center text-muted">Nenhuma conta neste filtro.</td></tr>';
+            $('acct-pager').innerHTML = util.pagerHTML(page, pages, 'Páginas da lista de contas');
+        }
+        async function openDetail(id, btn) {
+            const open = tbody.querySelector('.acct-detail-row');
+            const was = open && open.dataset.for === id;
+            if (open) { open.remove(); tbody.querySelectorAll('[data-detail]').forEach(b => b.setAttribute('aria-expanded', 'false')); }
+            if (was) return;
+            const u = rows.find(x => x.id === id); if (!u) return;
+            btn.setAttribute('aria-expanded', 'true');
+            const tr = document.createElement('tr');
+            tr.className = 'acct-detail-row'; tr.dataset.for = id;
+            tr.innerHTML = '<td colspan="5"><div class="acct-detail">' + util.loadingHTML('Carregando detalhes…') + '</div></td>';
+            btn.closest('tr').after(tr);
+            const d = await JB.Moderation.detail(id);
+            const box = tr.querySelector('.acct-detail');
+            if (!d.ok) { box.innerHTML = '<p class="small text-danger mb-0">' + esc(d.error) + '</p>'; return; }
+            const sessions = d.sessions || [], bans = d.bans || [], history = d.history || [], rec = d.recovery || {};
+            const banForm = !canBan(u) ? '<p class="small text-muted">' + (u.id === me.id ? 'Você não pode banir a própria conta.' : u.role === 'admin' ? 'Administradores não podem ser banidos pelo painel.' : 'Só um administrador pode banir alguém da equipe.') + '</p>'
+                : u.ban ? '<form class="unban-form row g-2 align-items-end" method="post" data-ban="' + esc(u.ban.id) + '" novalidate><div class="col-md-8"><label class="form-label small fw-bold" for="unban-' + esc(u.id) + '">Motivo para retirar o banimento (opcional)</label>' +
+                    '<input class="form-control form-control-sm" id="unban-' + esc(u.id) + '" name="reason" maxlength="500"></div><div class="col-md-4"><button class="btn btn-sm btn-success w-100" type="submit">Retirar o banimento</button></div></form>'
+                : '<form class="ban-form row g-2 align-items-end" method="post" data-user="' + esc(u.id) + '" novalidate><div class="col-md-6"><label class="form-label small fw-bold" for="ban-r-' + esc(u.id) + '">Motivo (fica na auditoria)</label>' +
+                    '<input class="form-control form-control-sm" id="ban-r-' + esc(u.id) + '" name="reason" maxlength="500" required></div><div class="col-6 col-md-3"><label class="form-label small fw-bold" for="ban-d-' + esc(u.id) + '">Prazo</label>' +
+                    '<select class="form-select form-select-sm" id="ban-d-' + esc(u.id) + '" name="days">' + DAYS + '<option value="">Permanente</option></select></div><div class="col-6 col-md-3"><button class="btn btn-sm btn-danger w-100" type="submit">Banir</button></div></form>';
+            const netForm = admin && u.role !== 'admin' && u.id !== me.id && sessions.length
+                ? '<form class="netblock-form row g-2 align-items-end mt-2" method="post" data-user="' + esc(u.id) + '" novalidate><div class="col-md-6"><label class="form-label small fw-bold" for="nb-r-' + esc(u.id) + '">Bloquear também as redes das sessões (motivo)</label>' +
+                    '<input class="form-control form-control-sm" id="nb-r-' + esc(u.id) + '" name="reason" maxlength="500" required></div><div class="col-6 col-md-3"><label class="form-label small fw-bold" for="nb-d-' + esc(u.id) + '">Prazo</label>' +
+                    '<select class="form-select form-select-sm" id="nb-d-' + esc(u.id) + '" name="days">' + DAYS + '</select></div><div class="col-6 col-md-3"><button class="btn btn-sm btn-outline-primary w-100" type="submit">Bloquear redes</button></div></form>' : '';
+            box.innerHTML = '<div class="row g-3"><div class="col-lg-6">' +
+                '<h3>Sessões abertas</h3>' + (sessions.length ? '<ul class="acct-history">' + sessions.map(x => '<li>' + esc(util.deviceLabel(x.user_agent)) + ' · desde ' + esc(when(x.created_at)) + ' · último uso ' + esc(when(x.last_seen)) +
+                    (x.network ? ' · ' + esc(x.network) : '') + (x.aal === 'aal2' ? ' · com MFA' : '') + '</li>').join('') + '</ul>' : '<p class="small text-muted">Nenhuma sessão aberta.</p>') +
+                (rec.status === 'pendente' ? '<div class="alert alert-warning small mt-2 mb-0">Recuperação sem o app autenticador pedida em ' + esc(when(rec.requested_at)) + ' (liberada a partir de ' + esc(when(rec.available_at)) + ').</div>' : '') +
+                '<h3>Banimento</h3>' + (u.ban ? '<p class="small"><strong>' + esc(banText(u.ban)) + '</strong>' + (u.ban.reason ? ' · motivo: ' + esc(u.ban.reason) : '') + '</p>' : '') + banForm + netForm +
+                '</div><div class="col-lg-6"><h3>Banimentos anteriores</h3>' + (bans.length ? '<ul class="acct-history">' + bans.map(b => '<li>' + esc(when(b.created_at)) + ' por ' + esc(b.by || '?') + ' · ' + esc(b.expires_at ? 'até ' + when(b.expires_at) : 'permanente') +
+                    (b.reason ? ' · ' + esc(b.reason) : '') + (b.revoked_at ? ' · <em>retirado em ' + esc(when(b.revoked_at)) + ' por ' + esc(b.revoked_by || '?') + '</em>' : '') + '</li>').join('') + '</ul>' : '<p class="small text-muted">Nenhum.</p>') +
+                '<h3>Histórico</h3>' + (history.length ? '<ul class="acct-history">' + history.map(a => '<li><span class="text-muted">' + esc(hm(a.at)) + '</span> <strong>' + esc(a.actor || 'Sistema') + '</strong> ' + esc(ACTIONS[a.action] || a.action) +
+                    (a.label ? ' <em>' + esc(a.label) + '</em>' : '') + (auditDetail(a) ? ' <span class="text-muted">(' + esc(auditDetail(a)) + ')</span>' : '') + '</li>').join('') + '</ul>' : '<p class="small text-muted">Nada registrado.</p>') +
+                '</div></div>';
+        }
+        $('acct-filter').addEventListener('submit', e => { e.preventDefault(); query = e.target.elements.q.value.trim(); filter = e.target.elements.filter.value; page = 1; load(); });
+        $('acct-f').addEventListener('change', () => { filter = $('acct-f').value; page = 1; load(); });
+        $('acct-pager').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (!b) return; page = +b.dataset.page; load(); $('acct-count').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+        tbody.addEventListener('click', e => { const b = e.target.closest('[data-detail]'); if (b) openDetail(b.dataset.detail, b); });
+        // Formulários do detalhe: um único listener, registrado já na abertura da página
+        tbody.addEventListener('submit', async e => {
+            const f = e.target; e.preventDefault();
+            const btn = f.querySelector('button[type=submit]');
+            let r;
+            if (f.classList.contains('ban-form')) {
+                if (!f.elements.reason.value.trim()) { f.elements.reason.focus(); return note('Informe o motivo do banimento.', 'warning'); }
+                const days = f.elements.days.value ? +f.elements.days.value : null;
+                if (!confirm(days ? 'Banir esta conta por ' + plural(days, 'dia', 'dias') + '? Todas as sessões dela são encerradas agora.' : 'Banir esta conta PERMANENTEMENTE? Todas as sessões dela são encerradas agora.')) return;
+                btn.disabled = true; r = await JB.Moderation.ban(f.dataset.user, f.elements.reason.value, days);
+            } else if (f.classList.contains('unban-form')) {
+                btn.disabled = true; r = await JB.Moderation.unban(+f.dataset.ban, f.elements.reason.value);
+            } else if (f.classList.contains('netblock-form')) {
+                if (!f.elements.reason.value.trim()) { f.elements.reason.focus(); return note('Informe o motivo do bloqueio.', 'warning'); }
+                if (!confirm('Bloquear as redes das sessões desta conta por ' + plural(+f.elements.days.value, 'dia', 'dias') + '? Outras pessoas na mesma rede (escola, operadora) também ficam sem comentar e denunciar.')) return;
+                btn.disabled = true; r = await JB.Moderation.blockNetwork({ user: f.dataset.user, reason: f.elements.reason.value, days: +f.elements.days.value });
+            } else return;
+            btn.disabled = false;
+            if (!r.ok) return note(r.error, 'danger');
+            note(f.classList.contains('ban-form') ? 'Conta banida e sessões encerradas.' : f.classList.contains('unban-form') ? 'Banimento retirado.' : plural(Number(r.data) || 0, 'rede bloqueada', 'redes bloqueadas') + '.');
+            await load(); if (admin) loadBlocks();
+        });
+
+        /* Bloqueios de rede (só administrador) */
+        async function loadBlocks() {
+            const box = $('blocks-list');
+            box.innerHTML = util.loadingHTML();
+            const list = await JB.Moderation.blocks();
+            if (list === null) { box.innerHTML = failed('os bloqueios'); return; }
+            const now = Date.now(), active = list.filter(b => !b.revoked_at && Date.parse(b.expires_at) > now);
+            box.innerHTML = active.length ? '<ul class="acct-history">' + active.map(b => '<li class="d-flex flex-wrap justify-content-between gap-2"><span><strong>' + esc(b.network) + '</strong> · até ' + esc(when(b.expires_at)) +
+                ' · ' + esc(b.reason) + ' <span class="text-muted">(' + esc(b.created_by_name || '?') + ')</span></span><button type="button" class="btn btn-sm btn-outline-dark" data-unblock="' + esc(b.id) + '">Desbloquear</button></li>').join('') + '</ul>'
+                : '<p class="small text-muted mb-0">Nenhum bloqueio ativo.</p>';
+        }
+        if (admin) {
+            $('blocks-box').hidden = false;
+            $('block-manual').addEventListener('submit', async e => {
+                e.preventDefault();
+                const f = e.target, net = f.elements.network.value.trim(), reason = f.elements.reason.value.trim();
+                if (!net || !reason) return note('Informe a rede e o motivo.', 'warning');
+                if (!confirm('Bloquear a rede ' + net + ' por ' + plural(+f.elements.days.value, 'dia', 'dias') + '?')) return;
+                const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+                const r = await JB.Moderation.blockNetwork({ network: net, reason, days: +f.elements.days.value });
+                btn.disabled = false;
+                if (!r.ok) return note(r.error, 'danger');
+                f.reset(); note('Rede bloqueada.'); loadBlocks();
+            });
+            $('blocks-list').addEventListener('click', async e => {
+                const b = e.target.closest('[data-unblock]'); if (!b) return;
+                const reason = prompt('Motivo para desbloquear (opcional):', '');
+                if (reason === null) return;
+                b.disabled = true;
+                const r = await JB.Moderation.unblock(+b.dataset.unblock, reason);
+                if (!r.ok) { b.disabled = false; return note(r.error, 'danger'); }
+                note('Rede desbloqueada.'); loadBlocks();
+            });
+            loadBlocks();
+        }
+        if (JB.mode === 'local') note('Demonstração local: a lista é das contas deste navegador; banir e bloquear só funcionam no site publicado (Supabase).', 'secondary');
+        load();
+    }
+
+    /* =====================================================================
+       Aparência do site (coordenação vê; só administrador muda)
+       ===================================================================== */
+    function initAppearance() {
+        const admin = Auth.isAdmin(), form = $('look-form'), els = form.elements;
+        const DECO = { natal: 'Natal', 'ano-novo': 'Ano-novo', carnaval: 'Carnaval', pascoa: 'Páscoa', junina: 'Festa junina', independencia: 'Independência' };
+        const DEFAULT = { educa: true, decoration: '', banner: '', starts: null, ends: null };
+        let saved = null;
+        const toLocal = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+        const fromLocal = v => { if (!v) return null; const d = new Date(v); return isNaN(d) ? null : d.toISOString(); };
+        const lookAlert = (t, type) => { const m = $('look-alert'); m.className = 'alert small alert-' + (type || 'success'); m.textContent = t; m.hidden = !t; };
+        const current = () => ({ educa: els.educa.checked, decoration: els.decoration.value, banner: els.banner.value.trim(), starts: fromLocal(els.starts.value), ends: fromLocal(els.ends.value) });
+        function fill(a) {
+            els.educa.checked = a.educa !== false; els.decoration.value = a.decoration || ''; els.banner.value = a.banner || '';
+            els.starts.value = toLocal(a.starts); els.ends.value = toLocal(a.ends);
+            preview();
+        }
+        const same = (a, b) => a && b && a.educa === b.educa && a.decoration === b.decoration && a.banner === b.banner && (a.starts || null) === (b.starts || null) && (a.ends || null) === (b.ends || null);
+        function schedule(a) {
+            const now = Date.now(), s = a.starts ? Date.parse(a.starts) : null, e = a.ends ? Date.parse(a.ends) : null;
+            if (!a.decoration && !a.banner) return 'Sem decoração nem mensagem.';
+            if (e && e <= now) return 'Período encerrado em ' + util.fmtDate(a.ends) + ': o site está normal.';
+            if (s && s > now) return 'Agendado: entra no ar em ' + util.fmtDate(a.starts) + (e ? ' e sai em ' + util.fmtDate(a.ends) : '') + '.';
+            return 'No ar agora' + (e ? ', até ' + util.fmtDate(a.ends) : ', sem data para sair') + '.';
+        }
+        function preview() {
+            const a = current();
+            $('look-banner-count').textContent = String(els.banner.value.length);
+            const box = $('look-preview');
+            if (a.decoration) box.dataset.deco = a.decoration; else delete box.dataset.deco;
+            $('look-preview-strip').innerHTML = (a.decoration ? '<div class="deco-strip" aria-hidden="true"></div>' : '') +
+                (a.banner ? '<div class="site-banner"><div class="container-fluid px-3">' + (a.decoration ? '<span class="site-banner-tag">' + esc(DECO[a.decoration]) + '</span>' : '') + '<span>' + esc(a.banner) + '</span></div></div>' : '');
+            $('look-preview-note').textContent = schedule(a) + (a.educa ? '' : ' JB Educa oculto para o público.') + (document.documentElement.dataset.contrast === 'high' && a.decoration ? ' (No alto contraste a faixa decorativa não aparece.)' : '');
+            $('look-undo').hidden = !saved || same(a, saved);
+        }
+        form.addEventListener('input', () => { if ($('look-alert').classList.contains('alert-danger')) lookAlert(''); preview(); });
+        form.addEventListener('change', preview);
+        $('look-reset').addEventListener('click', () => { fill(DEFAULT); lookAlert('Padrão restaurado no formulário (JB Educa visível, sem decoração e sem mensagem). Clique em “Salvar e publicar” para aplicar.', 'info'); });
+        $('look-undo').addEventListener('click', () => { if (saved) fill(saved); lookAlert(''); });
+        form.addEventListener('submit', async e => {
+            e.preventDefault(); lookAlert('');
+            if (!admin) return;
+            const a = current();
+            if (/[<>]/.test(a.banner)) return lookAlert('A mensagem não pode ter os caracteres < e > (só texto).', 'danger');
+            if (a.starts && a.ends && Date.parse(a.ends) <= Date.parse(a.starts)) return lookAlert('O fim precisa ser depois do começo.', 'danger');
+            if (saved && saved.educa && !a.educa && !confirm('Ocultar o JB Educa para o público? Os links somem e a página mostra um aviso (os materiais continuam salvos).')) return;
+            const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
+            const r = await JB.Site.setAppearance(a);
+            btn.disabled = false;
+            if (!r.ok) return lookAlert(r.error, 'danger');
+            lookAlert('Aparência salva. ' + schedule(a) + ' Quem já está com o site aberto vê a mudança ao trocar de página.');
+            load();
+        });
+        async function load() {
+            const r = await JB.Site.appearance();
+            if (!r.ok) { $('admin-section').innerHTML = r.missing ? '<div class="alert alert-secondary">' + esc(r.error) + '</div>' : failed('a aparência do site'); return; }
+            saved = { educa: r.educa, decoration: r.decoration, banner: r.banner, starts: r.starts, ends: r.ends };
+            fill(saved);
+            $('look-info').textContent = r.changedAt ? 'Última alteração em ' + util.fmtDate(r.changedAt) + (r.changedBy ? ' por ' + r.changedBy : '') + '.' : 'Ainda no padrão.';
+        }
+        if (!admin) {
+            $('look-fields').disabled = true;
+            lookAlert('Só administradores mudam a aparência. Você vê a configuração atual e a prévia.', 'secondary');
+        }
+        load();
+    }
+
+    /* =====================================================================
+       Integrações RSS (coordenação cadastra, ativa e sincroniza; só administrador aprova)
+       ===================================================================== */
+    function initRss() {
+        const admin = Auth.isAdmin();
+        const STATE = { pendente: ['bg-warning text-dark', 'Aguardando aprovação'], aprovada: ['bg-success', 'Aprovada'], revogada: ['bg-secondary', 'Revogada'] };
+        let list = [];
+        async function load() {
+            const box = $('rss-list');
+            box.innerHTML = util.loadingHTML('Carregando fontes…');
+            const r = await JB.RSS.sources();
+            if (!r.ok) { box.innerHTML = r.missing ? '<p class="small text-muted mb-0">' + esc(r.error) + '</p>' : failed('as fontes'); return; }
+            list = r.sources;
+            box.innerHTML = list.map(s => {
+                const st = STATE[s.status] || ['bg-secondary', s.status], site = util.safeUrl(s.site_url);
+                const btns = [
+                    admin && s.status === 'pendente' ? '<button type="button" class="btn btn-sm btn-success" data-rss="approve" data-id="' + esc(s.id) + '">Aprovar</button><button type="button" class="btn btn-sm btn-outline-dark" data-rss="revoke" data-id="' + esc(s.id) + '">Recusar</button>' : '',
+                    admin && s.status === 'aprovada' ? '<button type="button" class="btn btn-sm btn-outline-dark" data-rss="revoke" data-id="' + esc(s.id) + '">Revogar</button>' : '',
+                    admin && s.status === 'revogada' ? '<button type="button" class="btn btn-sm btn-outline-dark" data-rss="approve" data-id="' + esc(s.id) + '">Aprovar de novo</button>' : '',
+                    s.status === 'aprovada' ? '<button type="button" class="btn btn-sm btn-outline-primary" data-rss="' + (s.active ? 'off' : 'on') + '" data-id="' + esc(s.id) + '">' + (s.active ? 'Desativar' : 'Ativar') + '</button>' : '',
+                    s.status === 'aprovada' && s.active ? '<button type="button" class="btn btn-sm btn-primary" data-rss="sync" data-id="' + esc(s.id) + '">Sincronizar agora</button>' : '',
+                    s.status !== 'aprovada' || admin ? '<button type="button" class="btn btn-sm btn-outline-primary" data-rss="remove" data-id="' + esc(s.id) + '">Remover</button>' : ''
+                ].join('');
+                return '<div class="rss-source"><div class="d-flex flex-wrap justify-content-between gap-2"><strong>' + esc(s.title || 'Sem nome') + '</strong><span><span class="badge ' + st[0] + '">' + esc(st[1]) + '</span>' +
+                    (s.status === 'aprovada' ? ' <span class="badge ' + (s.active ? 'bg-primary' : 'text-bg-light border') + '">' + (s.active ? 'Ativa' : 'Inativa') + '</span>' : '') + '</span></div>' +
+                    '<div class="rss-url">' + esc(s.url) + '</div>' + (site ? '<div class="small"><a href="' + esc(site) + '" rel="noopener noreferrer" target="_blank">' + esc(s.site_url) + '</a></div>' : '') +
+                    '<div class="small text-muted mt-1">Cadastrada por ' + esc(s.created_by_name || '?') + ' em ' + esc(util.fmtDate(s.created_at)) + (s.approved_at ? ' · aprovada por ' + esc(s.approved_by_name || '?') : '') +
+                    (s.last_sync_at ? ' · última sincronização ' + esc(hm(s.last_sync_at)) + ' (' + plural(s.item_count || 0, 'item', 'itens') + ')' : '') + '</div>' +
+                    (s.last_error ? '<div class="small text-danger mt-1">Último erro: ' + esc(s.last_error) + '</div>' : '') +
+                    '<div class="d-flex flex-wrap gap-1 mt-2">' + btns + '</div></div>';
+            }).join('') || '<p class="small text-muted mb-0">Nenhuma fonte cadastrada.</p>';
+        }
+        $('rss-add').addEventListener('submit', async e => {
+            e.preventDefault();
+            const f = e.target, url = f.elements.url.value.trim(), title = f.elements.title.value.trim(), site = f.elements.site.value.trim();
+            if (!/^https:\/\/\S{4,}$/i.test(url)) return note('Informe o endereço do feed começando com https://.', 'warning');
+            if (!title) return note('Informe o nome do veículo.', 'warning');
+            if (site && !/^https?:\/\/\S{4,}$/i.test(site)) return note('O site do veículo precisa começar com http:// ou https://.', 'warning');
+            const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+            const r = await JB.RSS.add(url, title, site);
+            btn.disabled = false;
+            if (!r.ok) return note(r.error, 'danger');
+            f.reset(); note(admin ? 'Fonte cadastrada. Aprove-a na lista para poder ativar.' : 'Fonte cadastrada. Um administrador precisa aprovar antes de ela ir para o site.'); load();
+        });
+        $('rss-list').addEventListener('click', async e => {
+            const b = e.target.closest('[data-rss]'); if (!b) return;
+            const id = b.dataset.id, act = b.dataset.rss, s = list.find(x => x.id === id) || {};
+            const ask = { approve: 'Aprovar a fonte “' + s.title + '”? As manchetes dela poderão aparecer na capa (com link para a origem).', revoke: 'Revogar a fonte “' + s.title + '”? Ela sai do site e os itens importados são apagados.', remove: 'Remover a fonte “' + s.title + '” e os itens dela?' }[act];
+            if (ask && !confirm(ask)) return;
+            b.disabled = true;
+            const r = act === 'approve' || act === 'revoke' ? await JB.RSS.review(id, act === 'approve') : act === 'on' || act === 'off' ? await JB.RSS.toggle(id, act === 'on')
+                : act === 'remove' ? await JB.RSS.remove(id) : await JB.RSS.sync(id);
+            b.disabled = false;
+            if (!r.ok) { note(r.error, 'danger'); if (act === 'sync') load(); return; }
+            note({ approve: 'Fonte aprovada. Ative e sincronize para as manchetes aparecerem.', revoke: 'Fonte revogada.', on: 'Fonte ativada. Clique em “Sincronizar agora” para buscar as manchetes.', off: 'Fonte desativada: as manchetes saem da capa.', remove: 'Fonte removida.', sync: 'Sincronizado: ' + plural(r.stored || 0, 'item', 'itens') + ' guardados.' }[act]);
+            load();
+        });
+        if (JB.mode === 'local') note('Demonstração local: as integrações RSS só funcionam no site publicado (Supabase + Cloudflare).', 'secondary');
+        load();
+    }
+
+    /* Ações da auditoria (Segurança e histórico das contas) */
+    const badgeList = l => (l || []).map(b => JB.BADGES[b] ? JB.BADGES[b].label : b).join(', ') || 'nenhum';
+    function auditDetail(a) {
+        const d = a.details || {};
+        if (a.action === 'news.status') return (STATUS[d.from] || d.from) + ' → ' + (STATUS[d.to] || d.to);
+        if (a.action === 'role.change') return util.roleLabel(d.from) + ' → ' + util.roleLabel(d.to);
+        if (a.action === 'comment.moderate') return 'comentário de ' + (d.autor || '?');
+        if (a.action === 'badge.change') return badgeList(d.from) + ' → ' + badgeList(d.to);
+        if (a.action === 'news.editors') return (d.names || []).length ? 'agora: ' + d.names.join(', ') : 'sem colaboradores';
+        if (a.action === 'site.lockdown_on' && d.message) return 'mensagem: ' + d.message;
+        if (a.action === 'account.login' || a.action === 'account.mfa.verified') return d.aal === 'aal2' ? 'com verificação em duas etapas' : 'só com a senha';
+        if (a.action === 'account.ban' || a.action === 'site.ip_block') return (d.days ? 'por ' + d.days + ' dia(s)' : 'permanente') + (d.reason ? ' · motivo: ' + d.reason : '');
+        if ((a.action === 'account.unban' || a.action === 'site.ip_unblock') && d.reason) return 'motivo: ' + d.reason;
+        if (a.action === 'site.appearance') return [d.educa === false ? 'JB Educa oculto' : 'JB Educa visível', d.decoration ? 'decoração: ' + d.decoration : '', d.banner ? 'com mensagem' : ''].filter(Boolean).join(' · ');
+        return '';
+    }
+    const ACTIONS = {
+        'news.create': 'criou a matéria', 'news.status': 'mudou o status de', 'news.edit': 'editou', 'news.delete': 'excluiu a matéria', 'news.featured': 'pôs na manchete',
+        'comment.moderate': 'apagou um comentário em', 'report.delete': 'apagou a denúncia', 'author.create': 'cadastrou o autor', 'author.edit': 'editou o autor', 'author.delete': 'excluiu o autor',
+        'role.change': 'mudou o cargo de', 'account.login': 'entrou na conta', 'account.mfa.enabled': 'ativou a verificação em duas etapas', 'account.mfa.disabled': 'removeu um app autenticador',
+        'account.mfa.verified': 'confirmou o código do app autenticador', 'account.password.changed': 'trocou a senha', 'account.age_confirmed': 'confirmou a idade',
+        'account.underage_deleted': 'teve a conta apagada (menor de ' + JB.MIN_AGE + ' anos)', 'account.deleted': 'excluiu a própria conta',
+        'badge.change': 'mudou os selos de', 'news.editors': 'mudou os colaboradores de', 'site.lockdown_on': 'LIGOU o', 'site.lockdown_off': 'desligou o',
+        'tag.create': 'criou a tag', 'tag.edit': 'editou a tag', 'tag.delete': 'excluiu a tag', 'badge.create': 'criou o selo', 'badge.edit': 'editou o selo', 'badge.delete': 'excluiu o selo',
+        'account.ban': 'baniu a conta de', 'account.unban': 'retirou o banimento de', 'account.session_ended': 'desconectou um aparelho', 'account.sessions_ended': 'desconectou os outros aparelhos',
+        'account.mfa.recovery_requested': 'pediu a recuperação sem o app autenticador', 'account.mfa.recovery_cancelled': 'cancelou o pedido de recuperação',
+        'account.mfa.recovered': 'removeu o app autenticador pela recuperação por e-mail', 'site.ip_block': 'bloqueou a rede', 'site.ip_unblock': 'desbloqueou a rede',
+        'site.appearance': 'mudou a aparência do site', 'rss.create': 'cadastrou a fonte RSS', 'rss.approve': 'aprovou a fonte RSS', 'rss.revoke': 'revogou a fonte RSS',
+        'rss.on': 'ativou a fonte RSS', 'rss.off': 'desativou a fonte RSS', 'rss.delete': 'removeu a fonte RSS'
+    };
+
     /* ---------- Carga ---------- */
-    const MODULES = { geral: initOverview, materias: initNews, autores: initAuthors, audiencia: initAudience, comentarios: initComments, denuncias: initReports, equipe: initTeam, selos: initLabels, seguranca: initSecurity };
+    const MODULES = { geral: initOverview, materias: initNews, autores: initAuthors, audiencia: initAudience, comentarios: initComments, denuncias: initReports, equipe: initTeam, selos: initLabels, seguranca: initSecurity,
+        usuarios: initUsers, aparencia: initAppearance, rss: initRss };
     JB.ready.then(() => {
         $('admin-loading').hidden = true;
         if (JB.loadError) { $('gate').hidden = true; $('admin-error').innerHTML = util.errorHTML(); return; }

@@ -84,6 +84,10 @@
         if (event === 'PASSWORD_RECOVERY' && session) { recoveryUser = session.user.id; ss.set(session.user.id); }
         if (event === 'SIGNED_OUT') { recoveryUser = null; ss.del(); }
     });
+    // Saiu da conta em outra aba: a sessão guardada sumiu. O layout.js tira esta aba da área logada.
+    if (sb) window.addEventListener('storage', e => {
+        if (e.key === sb.auth.storageKey && e.oldValue && !e.newValue) document.dispatchEvent(new CustomEvent('jb:signed-out'));
+    });
 
     // Cache em memória do que o usuário atual pode ver
     const C = { aal: {}, me: null, news: [], authors: [], versions: {}, comments: [], commentsLoaded: {}, reports: [], views: {}, favs: [], newsletter: 0, members: [], roleLog: [], staff: [], staffLoaded: null,
@@ -115,7 +119,10 @@
     // Executa uma gravação. `undo` desfaz a mudança otimista no cache se o servidor recusar.
     function run(makeOp, what, undo) {
         const p = Promise.resolve().then(() => { if (!sb) throw new Error('supabase-js não carregou'); return makeOp(); }).then(({ error }) => {
-            if (error) { console.error(error); if (undo) undo(); if (what) { notify('Não foi possível ' + what + '. Verifique sua conexão e tente novamente.'); syncError(what); } }
+            if (error) {
+                console.error(error); if (undo) undo();
+                if (what) { notify(/captcha/i.test(error.message || '') ? 'Não foi possível ' + what + ': confirme a verificação anti-robô e envie de novo.' : 'Não foi possível ' + what + '. Verifique sua conexão e tente novamente.'); syncError(what); }
+            }
             return !error;
         }, e => { console.error(e); if (undo) undo(); if (what) { notify('Falha de conexão ao ' + what + '. Tente novamente.'); syncError(what); } return false; });
         pending.add(p); p.finally(() => pending.delete(p));
@@ -197,12 +204,14 @@
 
     const session = sb ? sb.auth.getSession().then(r => (r.data && r.data.session) || null, e => { console.error(e); return null; }) : Promise.resolve(null);
     const authReady = session.then(s => Promise.all([loadMe(s && s.user), refreshAal()]));
-    // Modo lockdown: estado público do site (sem a migração 10, o site fica sempre aberto)
+    // Estado público do site: lockdown (migração 10) e aparência (migração 12: JB Educa visível,
+    // decoração e mensagem, só dentro da agenda). Sem as migrações, o site fica aberto e sem decoração.
+    const SITE_DEFAULT = { lockdown: false, message: '', since: null, educa: true, decoration: '', banner: '' };
     const siteReady = sb ? sb.rpc('site_status').then(r => {
-        if (r.error) { if (r.error.code !== 'PGRST202') console.warn(r.error); return { lockdown: false, message: '', since: null }; }
+        if (r.error) { if (r.error.code !== 'PGRST202') console.warn(r.error); return Object.assign({}, SITE_DEFAULT); }
         const d = r.data || {};
-        return { lockdown: !!d.lockdown, message: String(d.message || ''), since: d.since || null };
-    }, e => { console.error(e); return { lockdown: false, message: '', since: null }; }) : Promise.resolve({ lockdown: false, message: '', since: null });
+        return { lockdown: !!d.lockdown, message: String(d.message || ''), since: d.since || null, educa: d.educa !== false, decoration: String(d.decoration || ''), banner: String(d.banner || '') };
+    }, e => { console.error(e); return Object.assign({}, SITE_DEFAULT); }) : Promise.resolve(Object.assign({}, SITE_DEFAULT));
     const dataReady = Promise.all([
         get(() => compat('news', () => sb.from('news').select(newsCols()).order('date', { ascending: false })), [], true).then(rows => { C.news = rows.map(JB.util.withDefaults); }),
         get(() => compat('authors', () => sb.from('authors').select(authorCols()).order('name')), []).then(rows => { C.authors = rows.map(toAuthor); }),
@@ -676,7 +685,20 @@
         },
         // Registro de eventos da própria conta na auditoria (não bloqueia nada se falhar)
         logEvent(action) { if (sb && C.me) sb.rpc('log_account_event', { p_action: action }).then(r => { if (r.error) console.warn(r.error); }, () => { }); },
-        async logout() { if (sb) await sb.auth.signOut().catch(e => console.error(e)); C.me = null; C.favs = []; },
+        // Sair: encerra a sessão no servidor (todas as abas deste navegador). Se o servidor não responder
+        // (sem rede, sessão já vencida), o supabase-js NÃO apaga a sessão guardada e ela voltava ao
+        // recarregar a página: nesse caso a cópia deste navegador é apagada aqui mesmo.
+        async logout() {
+            if (sb) {
+                const r = await sb.auth.signOut().catch(e => ({ error: e }));
+                if (r && r.error) {
+                    console.warn('Saída sem resposta do servidor: a sessão foi apagada só neste navegador.', r.error);
+                    try { const k = sb.auth.storageKey; [k, k + '-code-verifier', k + '-user'].forEach(x => localStorage.removeItem(x)); } catch (e) { }
+                }
+            }
+            ss.del();
+            C.me = null; C.favs = []; C.notifs = []; C.follows = [];
+        },
         update(patch) {
             if (!C.me) return null;
             const row = {}, before = Object.assign({}, C.me);
@@ -828,6 +850,24 @@
                 },
                 reset() { st.token = ''; if (st.id !== null && window.turnstile) { try { window.turnstile.reset(st.id); } catch (e) { } } }
             };
+        },
+        // Comentários e denúncias (migração 12): a Function /api/verify confere o token na Cloudflare e o
+        // banco libera UM envio da ação. Sem a Function (npx serve) ou sem os segredos, segue: quem decide
+        // é o banco (só exige quando o segredo jb_captcha_hook_secret está no Vault).
+        async pass(action, widget) {
+            if (!SITE_KEY || !sb) return { ok: true, skipped: true };
+            const token = widget ? await widget.token() : '';
+            if (!token) return { ok: false, error: 'Aguarde a verificação anti-robô terminar (ou recarregue a página) e envie de novo.' };
+            const { data } = await sb.auth.getSession().catch(() => ({ data: null }));
+            const at = data && data.session && data.session.access_token;
+            if (!at) return { ok: false, error: 'Entre na sua conta para enviar.' };
+            try {
+                const r = await fetchWithTimeout(JB.util.root() + 'api/verify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + at }, body: JSON.stringify({ action, token }) });
+                if (r.ok || [404, 405, 501].includes(r.status)) return { ok: true, skipped: !r.ok };
+                const b = await r.json().catch(() => ({}));
+                return { ok: false, error: b.error === 'rate' ? 'Muitas verificações seguidas. Aguarde alguns minutos e tente de novo.' : 'Não conseguimos confirmar que você não é um robô. Refaça a verificação e envie de novo.' };
+            } catch (e) { console.warn('Verificação anti-robô sem resposta', e); return { ok: true, skipped: true }; }
+            finally { if (widget) widget.reset(); }
         }
     };
 
@@ -933,12 +973,24 @@
             if (r.error) { if (!missing(r.error)) console.error(r.error); return missing(r.error); }
             C.notifs = (r.data || []).map(toNotif); return true;
         },
+        // Página de notificações direto do servidor (Central): { rows, total } | null
+        async page(offset, limit) {
+            await authReady.catch(() => { });
+            if (!C.me || !sb) return { rows: [], total: 0 };
+            const r = await sb.from('notifications').select('id,kind,title,body,url,news_id,created_at,read_at', { count: 'exact' })
+                .order('created_at', { ascending: false }).range(offset || 0, (offset || 0) + (limit || 20) - 1);
+            if (r.error) { if (missing(r.error)) return { rows: [], total: 0 }; console.error(r.error); return null; }
+            return { rows: (r.data || []).map(toNotif), total: r.count || 0 };
+        },
         async markRead(ids) {
             if (!C.me || !sb) return false;
             const now = nowIso(), target = C.notifs.filter(n => !n.readAt && (!ids || ids.includes(n.id)));
-            if (!target.length) return true;
+            // ids de páginas antigas da Central (fora das 50 do sino) também vão para o servidor
+            const extra = ids ? ids.filter(id => !C.notifs.some(n => n.id === id)) : [];
+            if (ids && !target.length && !extra.length) return true;   // "marcar todas" vai sempre ao servidor (há lidas fora do cache)
             target.forEach(n => { n.readAt = now; });
-            return run(() => sb.from('notifications').update({ read_at: now }).in('id', target.map(n => n.id)), 'marcar as notificações como lidas', () => { target.forEach(n => { n.readAt = null; }); });
+            const q = () => { const b = sb.from('notifications').update({ read_at: now }).is('read_at', null); return ids ? b.in('id', target.map(n => n.id).concat(extra)) : b.eq('user_id', C.me.id); };
+            return run(q, 'marcar as notificações como lidas', () => { target.forEach(n => { n.readAt = null; }); });
         },
         async remove(id) {
             if (!C.me || !sb) return false;
@@ -1049,6 +1101,143 @@
                 return { ok: false, error: error.code === 'PGRST202' ? 'O banco ainda não tem a migração supabase/10_equipe_selos_lockdown.sql.' : /sem permissão/i.test(error.message || '') ? 'Só coordenadores e administradores (com a verificação em duas etapas) ligam o modo lockdown.' : 'Não foi possível mudar o modo lockdown agora.' };
             }
             return { ok: true };
+        },
+        // Aparência (migração 12): coordenação lê; só o administrador muda. Só texto, sem HTML.
+        async appearance() {
+            const r = await call('site_appearance');
+            if (!r.ok) return r;
+            const d = r.data || {};
+            return { ok: true, educa: d.educa !== false, decoration: d.decoration || '', banner: d.banner || '', starts: d.starts || null, ends: d.ends || null, changedAt: d.changed_at || null, changedBy: d.changed_by || '' };
+        },
+        setAppearance: ({ educa, decoration, banner, starts, ends }) => call('set_site_appearance', { p_educa: educa !== false, p_decoration: decoration || '', p_banner: String(banner || '').slice(0, 200), p_starts: starts || null, p_ends: ends || null }, 'Não foi possível salvar a aparência agora.')
+    };
+
+    /* ---------- Migração 12: contas, moderação, aparência e RSS ---------- */
+    const M12 = 'O banco ainda não tem a migração supabase/12_contas_moderacao_config.sql.';
+    // Mensagem amigável para os erros das RPCs novas (as regras ficam no banco; aqui só a tradução)
+    const rpcError = (e, fallback) => {
+        const m = (e && e.message) || '';
+        if (e && (e.name === 'AuthRetryableFetchError' || e.name === 'AbortError' || /fetch|network/i.test(m))) return 'Falha de conexão. Verifique sua internet e tente novamente.';
+        if (missing(e)) return M12;
+        if (e && e.code === '42501') return /^sem permissão$/i.test(m) ? 'Você não tem permissão para isso (a verificação em duas etapas precisa estar concluída).' : m.charAt(0).toUpperCase() + m.slice(1) + '.';
+        if (e && ['22023', '54000'].includes(e.code)) return m.charAt(0).toUpperCase() + m.slice(1) + '.';
+        console.error(e); return fallback || 'Não foi possível concluir agora. Tente novamente.';
+    };
+    const call = async (fn, args, fallback) => {
+        if (!sb) return { ok: false, error: 'Sem conexão com o servidor.' };
+        try {
+            const { data, error } = await sb.rpc(fn, args || {});
+            return error ? { ok: false, error: rpcError(error, fallback), missing: missing(error) } : { ok: true, data };
+        } catch (e) { return { ok: false, error: rpcError(e, fallback) }; }
+    };
+    const accessToken = async () => { const { data } = await sb.auth.getSession().catch(() => ({ data: null })); return (data && data.session && data.session.access_token) || ''; };
+
+    // Dispositivos conectados (Segurança da conta): sessões abertas da própria conta
+    const toSession = s => ({ id: s.id, created: s.created_at, lastSeen: s.last_seen || s.created_at, userAgent: s.user_agent || '', network: s.network || '', aal: s.aal || 'aal1', current: !!s.current });
+    JB.Sessions = {
+        async list() {
+            const r = await call('my_sessions');
+            return r.ok ? { ok: true, sessions: (r.data || []).map(toSession) } : r;
+        },
+        async end(id) { const r = await call('end_session', { p_id: id }); return r.ok ? { ok: !!r.data, error: r.data ? '' : 'Esta sessão já tinha sido encerrada.' } : r; },
+        async endOthers() { const r = await call('end_other_sessions'); return r.ok ? { ok: true, count: Number(r.data) || 0 } : r; }
+    };
+
+    // Recuperação sem o app autenticador: código enviado ao e-mail da conta (signInWithOtp, sem criar
+    // conta). O banco confere que a sessão veio desse código há menos de 15 min (amr otp/magiclink).
+    Object.assign(Auth, {
+        async sendEmailCode(email, captchaToken) {
+            if (!sb) return { ok: false, error: 'Sem conexão com o servidor.' };
+            try {
+                const { error } = await sb.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false, emailRedirectTo: pageUrl('seguranca.html') + '?recuperar=1', captchaToken: captchaToken || undefined } });
+                if (!error) return { ok: true };
+                if (error.status === 429 || error.code === 'over_email_send_rate_limit' || error.code === 'captcha_failed') return { ok: false, error: authError(error) };
+                if (error.name === 'AuthRetryableFetchError' || !error.status) return { ok: false, error: 'Falha de conexão. Verifique sua internet e tente novamente.' };
+                return { ok: true };   // conta inexistente etc.: mesma resposta (não revela quem é cadastrado)
+            } catch (e) { console.error(e); return { ok: false, error: 'Falha de conexão. Verifique sua internet e tente novamente.' }; }
+        },
+        async verifyEmailCode(email, code) {
+            if (!sb) return { ok: false, error: 'Sem conexão com o servidor.' };
+            const token = String(code || '').replace(/\s+/g, '');
+            if (!/^\d{6,10}$/.test(token)) return { ok: false, error: 'Digite o código numérico que chegou no e-mail.' };
+            try {
+                const { data, error } = await sb.auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: 'email' });
+                if (!error && data && data.session) { await Promise.all([loadMe(data.session.user), refreshAal()]); return { ok: true }; }
+                if (error && (error.status === 429 || /rate limit|too many/i.test(error.message || ''))) return { ok: false, error: authError(error) };
+                if (error && (error.name === 'AuthRetryableFetchError' || !error.status)) return { ok: false, error: 'Falha de conexão. Verifique sua internet e tente novamente.' };
+                return { ok: false, error: 'Código inválido ou expirado. Confira o e-mail e o código mais recente, ou peça um novo.' };
+            } catch (e) { console.error(e); return { ok: false, error: 'Falha de conexão. Verifique sua internet e tente novamente.' }; }
+        },
+        // { status: 'pendente', requestedAt, availableAt } | {} (sem pedido) | { error }
+        async mfaRecoveryStatus() {
+            const r = await call('mfa_recovery_status');
+            if (!r.ok) return { error: r.error, missing: r.missing };
+            const d = r.data || {};
+            return d.status ? { status: d.status, requestedAt: d.requested_at, availableAt: d.available_at } : {};
+        },
+        async mfaRecoveryRequest() {
+            const r = await call('mfa_recovery_request', {}, 'Não foi possível registrar o pedido agora.');
+            if (!r.ok) return r;
+            return { ok: true, status: r.data.status, requestedAt: r.data.requested_at, availableAt: r.data.available_at };
+        },
+        async mfaRecoveryCancel() { const r = await call('mfa_recovery_cancel'); return r.ok ? { ok: true, cancelled: !!r.data } : r; },
+        async mfaRecoveryComplete() {
+            const r = await call('mfa_recovery_complete', {}, 'Não foi possível concluir a recuperação agora.');
+            if (!r.ok) return r;
+            await sb.auth.refreshSession().catch(() => { });
+            await Promise.all([loadMe(C.me && { id: C.me.id, email: C.me.email }), refreshAal()]);
+            return { ok: true };
+        }
+    });
+
+    // Contas e banimentos (painel). O banco decide quem pode moderar quem (can_moderate).
+    const toAccount = u => ({ id: u.id, name: u.name, email: u.email || '', role: u.role, created: u.created_at, lastSignIn: u.last_sign_in_at || null, ageOk: !!u.age_ok, mfa: !!u.mfa,
+        badges: u.badges || [], sessions: u.sessions || 0, ban: u.ban_id ? { id: u.ban_id, until: u.ban_until || null, reason: u.ban_reason || '' } : null });
+    JB.Moderation = {
+        async users({ query = '', filter = '', limit = 25, offset = 0 } = {}) {
+            const r = await call('admin_users', { p_query: String(query).slice(0, 200), p_filter: filter, p_limit: limit, p_offset: offset });
+            if (!r.ok) return r;
+            const rows = r.data || [];
+            return { ok: true, rows: rows.map(toAccount), total: rows.length ? Number(rows[0].total) : 0 };
+        },
+        async detail(id) { const r = await call('admin_user_detail', { p_id: id }); return r.ok ? Object.assign({ ok: true }, r.data) : r; },
+        ban: (id, reason, days) => call('ban_account', { p_id: id, p_reason: String(reason || '').slice(0, 500), p_days: days || null }, 'Não foi possível banir a conta agora.'),
+        unban: (banId, reason) => call('unban_account', { p_ban: banId, p_reason: String(reason || '').slice(0, 500) }, 'Não foi possível retirar o banimento agora.'),
+        blockNetwork: ({ reason, days, user, network }) => call('block_network', { p_reason: String(reason || '').slice(0, 500), p_days: days || 7, p_user: user || null, p_network: network || null }, 'Não foi possível bloquear a rede agora.'),
+        unblock: (id, reason) => call('unblock_network', { p_id: id, p_reason: String(reason || '').slice(0, 500) }),
+        // Bloqueios de rede (só administradores leem; o RLS devolve vazio para os demais)
+        async blocks() {
+            if (!sb) return null;
+            const r = await sb.from('ip_blocks').select('id,network,reason,created_at,created_by_name,expires_at,revoked_at,revoked_by_name').order('created_at', { ascending: false }).limit(50);
+            if (r.error) { if (!missing(r.error)) console.error(r.error); return missing(r.error) ? [] : null; }
+            return r.data || [];
+        }
+    };
+
+    // Integrações RSS: o público lê os itens de fontes aprovadas; a coordenação cadastra e sincroniza;
+    // só o administrador aprova. A leitura do feed é feita pela Function /api/rss (nunca no navegador).
+    const toRssItem = i => ({ id: i.id, title: i.title, link: i.link, summary: i.summary || '', author: i.author || '', date: i.published_at || i.fetched_at, source: (i.rss_sources && i.rss_sources.title) || '', site: (i.rss_sources && i.rss_sources.site_url) || '' });
+    JB.RSS = {
+        async items(limit) {
+            if (!sb) return [];
+            const r = await sb.from('rss_items').select('id,title,link,summary,author,published_at,fetched_at,rss_sources(title,site_url)').order('published_at', { ascending: false, nullsFirst: false }).limit(limit || 6);
+            if (r.error) { if (!missing(r.error)) console.error(r.error); return missing(r.error) ? [] : null; }
+            return (r.data || []).map(toRssItem);
+        },
+        async sources() { const r = await call('rss_sources_admin'); return r.ok ? { ok: true, sources: r.data || [] } : r; },
+        add: (url, title, site) => call('rss_add_source', { p_url: String(url || '').trim(), p_title: String(title || '').trim(), p_site: String(site || '').trim() }, 'Não foi possível cadastrar a fonte agora.'),
+        review: (id, approve) => call('rss_review', { p_id: id, p_approve: !!approve }),
+        toggle: (id, on) => call('rss_toggle', { p_id: id, p_active: !!on }),
+        remove: id => call('rss_remove', { p_id: id }),
+        async sync(id) {
+            const at = sb ? await accessToken() : '';
+            if (!at) return { ok: false, error: 'Entre na sua conta.' };
+            try {
+                const r = await fetchWithTimeout(JB.util.root() + 'api/rss', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + at }, body: JSON.stringify({ source: id }) });
+                if (r.status === 404 || r.status === 405) return { ok: false, error: 'A sincronização usa a Function /api/rss: funciona no site publicado (Cloudflare Pages) ou com npx wrangler pages dev.' };
+                const b = await r.json().catch(() => ({}));
+                return r.ok ? { ok: true, stored: Number(b.stored) || 0 } : { ok: false, error: b.error || 'Não foi possível sincronizar agora.' };
+            } catch (e) { console.error(e); return { ok: false, error: 'Falha de conexão. Verifique sua internet e tente novamente.' }; }
         }
     };
 

@@ -11,6 +11,9 @@
    ?src=geocode&q=            Open-Meteo, busca de cidades (1 dia)
    ?src=cep&cep=              ViaCEP (7 dias)
    ?src=rates                 AwesomeAPI, câmbio e criptomoedas (5 min)
+   ?src=ptax                  Banco Central (PTAX), dólar comercial oficial: a cotação mais recente dos
+                              últimos 10 dias, numa consulta só (fim de semana e feriado caem no último
+                              dia útil; nada de repetir pedidos dia a dia) (30 min)
    ?src=football&league=&when=past|next   TheSportsDB, jogos (10 min)
    ?src=table&league=&season= TheSportsDB, classificação (1 h)
    ?src=league&league=        TheSportsDB, dados da competição (1 dia)
@@ -19,13 +22,25 @@
    Variável opcional: THESPORTSDB_KEY (chave paga da TheSportsDB; sem ela usa a chave pública de
    teste "123", que devolve uma amostra reduzida). A mesma lista de fontes, no navegador, está em
    assets/js/storage.js (extDirect), usada quando o site é aberto sem as Functions.
+
+   Serviço fora do ar ou com limite de uso estourado (a AwesomeAPI devolve 429 para os IPs da
+   Cloudflare): entrega a última resposta boa (guardada por STALE_TTL), marcada com X-JB-Stale, e
+   segura novas tentativas por RETRY_TTL para não insistir a cada leitor.
    ========================================================= */
-const TTL = { weather: 900, capitals: 900, geocode: 86400, cep: 604800, rates: 300, football: 600, table: 3600, league: 86400, history: 43200 };
+const TTL = { weather: 900, capitals: 900, geocode: 86400, cep: 604800, rates: 300, ptax: 1800, football: 600, table: 3600, league: 86400, history: 43200 };
+const STALE_TTL = 86400 * 2, RETRY_TTL = 60;
 const LEAGUES = ['4351', '4404', '4725', '4501', '4724'];
 // Mesma ordem de Ext.CAPITALS em assets/js/storage.js
 const CAPITALS = [[-23.55,-46.63],[-22.91,-43.17],[-15.78,-47.93],[-12.97,-38.5],[-3.72,-38.54],[-19.92,-43.94],[-3.12,-60.02],[-25.43,-49.27],[-8.05,-34.88],[-30.03,-51.23],[-1.46,-48.49],[-16.69,-49.25]];
 const RATE_PAIRS = ['USD-BRL', 'EUR-BRL', 'GBP-BRL', 'ARS-BRL', 'JPY-BRL', 'CNY-BRL', 'CAD-BRL', 'CHF-BRL', 'BTC-BRL', 'ETH-BRL', 'LTC-BRL', 'XRP-BRL', 'DOGE-BRL'];
 const UA = 'JornalBrasileiro/1.0 (projeto academico; site jornalbrasileiro.pages.dev)';
+
+// PTAX: datas no formato MM-DD-AAAA, no fuso de Brasília. Mesma regra em assets/js/storage.js.
+function ptaxUrl(now) {
+    const day = ms => { const d = new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }).split('-'); return d[1] + '-' + d[2] + '-' + d[0]; };
+    return "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@dataInicial='" +
+        day(now - 10 * 86400000) + "'&@dataFinalCotacao='" + day(now) + "'&$format=json&$orderby=dataHoraCotacao%20desc&$top=1&$select=cotacaoCompra,cotacaoVenda,dataHoraCotacao";
+}
 
 function target(src, p, env) {
     const num = (v, lo, hi) => { if (v === undefined || String(v).trim() === '') return null; v = Number(v); return isFinite(v) && v >= lo && v <= hi ? Math.round(v * 100) / 100 : null; };
@@ -39,6 +54,7 @@ function target(src, p, env) {
     if (src === 'geocode') { const q = String(p.q || '').trim().slice(0, 60); return q.length < 2 ? '' : 'https://geocoding-api.open-meteo.com/v1/search?count=8&language=pt&format=json&name=' + encodeURIComponent(q); }
     if (src === 'cep') { const c = String(p.cep || '').replace(/\D/g, ''); return c.length === 8 ? 'https://viacep.com.br/ws/' + c + '/json/' : ''; }
     if (src === 'rates') return 'https://economia.awesomeapi.com.br/json/last/' + RATE_PAIRS.join(',');
+    if (src === 'ptax') return ptaxUrl(Date.now());
     if (src === 'football' || src === 'table' || src === 'league') {
         const id = String(p.league || '');
         if (!LEAGUES.includes(id)) return '';
@@ -65,31 +81,51 @@ export async function onRequestGet({ request, env, waitUntil }) {
     if (!up) return json({ error: 'pedido inválido' }, 400);
     // Chave do cache: o endereço do serviço (pedidos iguais de leitores diferentes caem no mesmo item)
     const cacheKey = new Request(url.origin + '/__jb_ext_cache/' + encodeURIComponent(up.replace(/\/json\/[^/]+\//, '/json/k/')));
+    // Cópia de reserva (a PTAX muda de endereço todo dia: a reserva é por fonte)
+    const staleKey = new Request(url.origin + '/__jb_ext_stale/' + (src === 'ptax' ? 'ptax' : encodeURIComponent(up.replace(/\/json\/[^/]+\//, '/json/k/'))));
     const cache = caches.default;
     const hit = await cache.match(cacheKey);
     if (hit) return hit;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 8000);
-    let body;
+    let body, why = '';
     try {
         const r = await fetch(up, { headers: { Accept: 'application/json', 'User-Agent': UA, 'Api-User-Agent': UA }, signal: ctrl.signal });
-        if (!r.ok) return json({ error: 'o serviço respondeu ' + r.status }, 502);
-        body = await r.text();
-        if (body.length > 1500000) return json({ error: 'resposta grande demais' }, 502);
-        if (!body.trim()) body = '{}';   // TheSportsDB responde vazio quando não há dados (ex.: tabela de copa)
-        JSON.parse(body);
-    } catch (e) {
-        return json({ error: 'serviço indisponível' }, 502);
-    } finally { clearTimeout(timer); }
-    const ttl = TTL[src] || 600;
-    const res = new Response(body, {
-        headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'public, max-age=' + ttl,
-            'X-JB-Fetched': new Date().toUTCString(),
-            'X-Content-Type-Options': 'nosniff'
+        if (!r.ok) why = 'o serviço respondeu ' + r.status;
+        else {
+            body = await r.text();
+            if (body.length > 1500000) why = 'resposta grande demais';
+            else {
+                if (!body.trim()) body = '{}';   // TheSportsDB responde vazio quando não há dados (ex.: tabela de copa)
+                const data = JSON.parse(body);
+                if (!valid(src, data)) why = 'resposta sem os dados esperados';
+            }
         }
-    });
+    } catch (e) {
+        why = e && e.name === 'AbortError' ? 'o serviço demorou demais' : 'serviço indisponível';
+    } finally { clearTimeout(timer); }
+    if (why) {
+        console.warn('JB ext: ' + src + ': ' + why);
+        const old = await cache.match(staleKey);
+        if (!old) return json({ error: why }, 502, 'public, max-age=' + RETRY_TTL);
+        const copy = new Response(old.body, { headers: old.headers });
+        copy.headers.set('X-JB-Stale', '1');
+        copy.headers.set('Cache-Control', 'public, max-age=' + RETRY_TTL);
+        waitUntil(cache.put(cacheKey, copy.clone()));   // não tenta de novo antes de RETRY_TTL
+        return copy;
+    }
+    const ttl = TTL[src] || 600;
+    const headers = { 'Content-Type': 'application/json; charset=utf-8', 'X-JB-Fetched': new Date().toUTCString(), 'X-Content-Type-Options': 'nosniff' };
+    const res = new Response(body, { headers: Object.assign({ 'Cache-Control': 'public, max-age=' + ttl }, headers) });
     waitUntil(cache.put(cacheKey, res.clone()));
+    waitUntil(cache.put(staleKey, new Response(body, { headers: Object.assign({ 'Cache-Control': 'public, max-age=' + STALE_TTL }, headers) })));
     return res;
+}
+
+// Confere o formato antes de guardar (resposta de erro com status 200 não vira "cópia boa")
+function valid(src, d) {
+    if (!d || typeof d !== 'object') return false;
+    if (src === 'rates') return !!(d.USDBRL && isFinite(Number(d.USDBRL.bid)));
+    if (src === 'ptax') return Array.isArray(d.value) && d.value.length > 0 && isFinite(Number(d.value[0].cotacaoVenda)) && Number(d.value[0].cotacaoVenda) > 0;
+    return true;
 }

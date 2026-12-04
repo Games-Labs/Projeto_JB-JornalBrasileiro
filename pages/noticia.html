@@ -32,6 +32,8 @@
             <form id="comment-form" class="panel-box mb-3" method="post" novalidate hidden>
                 <p class="small mb-2" id="c-as"></p>
                 <label class="form-label" for="c-text">Comentário</label><textarea class="form-control" id="c-text" name="text" rows="2" maxlength="500" required></textarea><div class="invalid-feedback">Escreva o comentário.</div>
+                <div class="jb-captcha mt-3" data-captcha data-action="comment" hidden></div>
+                <p class="small text-danger mt-2 mb-0" id="comment-err" role="alert" hidden></p>
                 <button class="btn btn-primary btn-sm mt-3" type="submit">Comentar</button>
             </form>
             <div id="comment-list"></div>

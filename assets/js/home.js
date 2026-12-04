@@ -199,6 +199,16 @@ JB.ready.then(function () {
     $('feed-grid').innerHTML = cards(more);
     $('home-more').hidden = !more.length;
 
+    /* De outras publicações (RSS aprovado por um administrador; só links para a origem) */
+    if (JB.RSS) JB.RSS.items(8).then(items => {
+        const list = (items || []).map(i => Object.assign(i, { href: util.safeUrl(i.link) })).filter(i => i.href);
+        if (!list.length) return;
+        $('home-rss-list').innerHTML = list.map(i => '<li class="col pe-md-4"><a href="' + esc(i.href) + '" rel="noopener noreferrer nofollow" target="_blank">' + esc(i.title) +
+            '<span class="visually-hidden"> (abre o site de ' + esc(i.source || 'origem') + ' em outra aba)</span></a><span class="rss-meta">' + esc(i.source || '') +
+            (i.date ? ' · ' + esc(util.fmtDate(i.date)) : '') + '</span></li>').join('');
+        $('home-rss').hidden = false;
+    }, () => { });
+
     /* Mais lidas */
     const top = JB.Views.top(5);
     const box = $('most-read');

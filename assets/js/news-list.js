@@ -25,6 +25,17 @@ JB.ready.then(function () {
     const bar = document.getElementById('filter-bar');
     const info = document.getElementById('result-info');
     const hero = document.getElementById('list-hero');
+    const PAGE = 18;
+    let page = Math.max(1, parseInt(params.get('p'), 10) || 1);
+    // Paginação no navegador (as matérias já vêm em cache); a página atual fica na URL (?p=)
+    const setPageParam = p => { const u = new URL(location.href); p > 1 ? u.searchParams.set('p', p) : u.searchParams.delete('p'); history.replaceState(null, '', u); };
+    const pager = document.createElement('div');
+    grid.after(pager);
+    pager.addEventListener('click', e => {
+        const b = e.target.closest('[data-page]'); if (!b) return;
+        page = +b.dataset.page; setPageParam(page); render();
+        (info || grid).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
 
     // noticias.html?cat=saude: a página vira a página da editoria
     if (!fixedCat && cat && CATEGORIES[cat] && document.body.dataset.page === 'noticias' && !q) {
@@ -58,12 +69,16 @@ JB.ready.then(function () {
         if (info) info.textContent = (q ? 'Resultados para "' + q + '": ' : '') + list.length + (list.length === 1 ? ' matéria' : ' matérias');
         let rest = list;
         if (hero) {
-            hero.innerHTML = list.length && !sub ? heroHTML(list[0]) : '';
             if (list.length && !sub) rest = list.slice(1);
         }
-        grid.innerHTML = rest.length
-            ? rest.map(n => '<div class="col-md-6 col-lg-4">' + util.newsCard(n) + '</div>').join('')
+        const pg = util.paginate(rest, page, PAGE);
+        if (pg.page !== page) { page = pg.page; setPageParam(page); }
+        if (hero) hero.innerHTML = list.length && !sub && page === 1 ? heroHTML(list[0]) : '';   // destaque só na 1ª página
+        pager.innerHTML = util.pagerHTML(pg.page, pg.pages, 'Páginas da lista de matérias');
+        grid.innerHTML = pg.items.length
+            ? pg.items.map(n => '<div class="col-md-6 col-lg-4">' + util.newsCard(n) + '</div>').join('')
             : (list.length ? '' : '<div class="col-12"><div class="alert alert-secondary">Nenhuma matéria encontrada nesta seleção.</div></div>');
+        if (info && pg.pages > 1) info.textContent += ' · página ' + pg.page + ' de ' + pg.pages;
         if (bar) bar.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.f === (body.filter ? sub : cat)));
     }
 
@@ -92,6 +107,7 @@ JB.ready.then(function () {
             const u = new URL(location.href); b.dataset.f ? u.searchParams.set(key, b.dataset.f) : u.searchParams.delete(key);
             history.replaceState(null, '', u);
             if (adv) adv.elements.cat.value = cat;
+            page = 1; setPageParam(1);
             render();
         });
     }

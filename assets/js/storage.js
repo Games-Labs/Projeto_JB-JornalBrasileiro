@@ -601,6 +601,7 @@
         list() { const me = Auth.current(); return me ? ((read(KEYS.notifs, {}) || {})[me.id] || []).slice() : []; },
         unread() { return Notifications.list().filter(n => !n.readAt).length; },
         load() { return Promise.resolve(true); },
+        page(offset, limit) { const all = Notifications.list(); return Promise.resolve({ rows: all.slice(offset || 0, (offset || 0) + (limit || 20)), total: all.length }); },
         markRead(ids) {
             const me = Auth.current(); if (!me) return Promise.resolve(false);
             const all = read(KEYS.notifs, {}) || {}, now = new Date().toISOString();
@@ -924,11 +925,34 @@
     };
     // Modo lockdown (aba Segurança do painel). No modo local fica só neste navegador (simulado);
     // no Supabase, o banco fecha o site para quem não é da equipe (site_status / set_lockdown).
+    // Aparência (JB Educa visível, decoração e mensagem com agenda): no modo local, também só neste navegador.
+    const DECORATIONS = ['', 'natal', 'ano-novo', 'carnaval', 'pascoa', 'junina', 'independencia'];
+    const onAir = a => (!a.starts || Date.parse(a.starts) <= Date.now()) && (!a.ends || Date.parse(a.ends) > Date.now());
     const Site = {
-        status() { const s = read(KEYS.site, null) || {}; return Promise.resolve({ lockdown: !!s.lockdown, message: s.lockdown ? String(s.message || '') : '', since: s.lockdown ? s.since || null : null }); },
+        status() {
+            const s = read(KEYS.site, null) || {}, a = s.appearance || {}, live = onAir(a);
+            return Promise.resolve({ lockdown: !!s.lockdown, message: s.lockdown ? String(s.message || '') : '', since: s.lockdown ? s.since || null : null,
+                educa: a.educa !== false, decoration: live ? a.decoration || '' : '', banner: live ? a.banner || '' : '' });
+        },
+        appearance() {
+            if (!Auth.isEditor()) return Promise.resolve({ ok: false, error: 'Sem permissão.' });
+            const a = (read(KEYS.site, null) || {}).appearance || {};
+            return Promise.resolve({ ok: true, educa: a.educa !== false, decoration: a.decoration || '', banner: a.banner || '', starts: a.starts || null, ends: a.ends || null, changedAt: a.changedAt || null, changedBy: a.changedBy || '' });
+        },
+        setAppearance({ educa, decoration, banner, starts, ends }) {
+            if (!Auth.isAdmin()) return Promise.resolve({ ok: false, error: 'Só administradores mudam a aparência do site.' });
+            banner = String(banner || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 200);
+            if (!DECORATIONS.includes(decoration || '')) return Promise.resolve({ ok: false, error: 'Decoração inválida.' });
+            if (/[<>]/.test(banner)) return Promise.resolve({ ok: false, error: 'A mensagem não pode ter HTML.' });
+            if (starts && ends && Date.parse(ends) <= Date.parse(starts)) return Promise.resolve({ ok: false, error: 'O fim precisa ser depois do início.' });
+            const s = read(KEYS.site, null) || {}, me = Auth.current();
+            s.appearance = { educa: educa !== false, decoration: decoration || '', banner, starts: starts || null, ends: ends || null, changedAt: new Date().toISOString(), changedBy: me ? me.name : '' };
+            write(KEYS.site, s);
+            return Promise.resolve({ ok: true });
+        },
         setLockdown(on, message) {
             if (!Auth.isEditor()) return Promise.resolve({ ok: false, error: 'Só coordenadores e administradores ligam o modo lockdown.' });
-            write(KEYS.site, { lockdown: !!on, message: String(message || '').slice(0, 500), since: new Date().toISOString() });
+            write(KEYS.site, Object.assign(read(KEYS.site, null) || {}, { lockdown: !!on, message: String(message || '').slice(0, 500), since: new Date().toISOString() }));
             const me = Auth.current();
             notifyLocal(Auth.users().filter(u => u.role === 'admin').map(u => u.id), 'security', on ? 'Modo lockdown LIGADO' : 'Modo lockdown desligado',
                 'Por ' + (me ? me.name : '') + (on && message ? ': ' + String(message).slice(0, 200) : '.'), 'pages/admin-seguranca.html', null);
@@ -1024,7 +1048,7 @@
        muitos leitores reaproveitam a mesma consulta. Aqui ainda fica uma cópia (jb_ext) por alguns
        minutos, para não repetir pedidos ao trocar de página. Abrindo por file:// (ou num servidor sem
        as Functions) o navegador chama o serviço direto. Fontes e limites: functions/api/ext.js. */
-    const EXT_TTL = { weather: 15, capitals: 15, geocode: 1440, cep: 10080, rates: 5, football: 10, table: 60, league: 1440, history: 720 };   // minutos
+    const EXT_TTL = { weather: 15, capitals: 15, geocode: 1440, cep: 10080, rates: 5, ptax: 30, football: 10, table: 60, league: 1440, history: 720 };   // minutos
     const LEAGUES = {
         4351: { name: 'Brasileirão Série A', short: 'Série A' },
         4404: { name: 'Brasileirão Série B', short: 'Série B' },
@@ -1051,6 +1075,11 @@
         if (src === 'geocode') { const q = String(p.q || '').trim().slice(0, 60); return q.length < 2 ? '' : 'https://geocoding-api.open-meteo.com/v1/search?count=8&language=pt&format=json&name=' + encodeURIComponent(q); }
         if (src === 'cep') { const c = String(p.cep || '').replace(/\D/g, ''); return c.length === 8 ? 'https://viacep.com.br/ws/' + c + '/json/' : ''; }
         if (src === 'rates') return 'https://economia.awesomeapi.com.br/json/last/' + RATE_PAIRS.join(',');
+        if (src === 'ptax') {   // dólar oficial do Banco Central: a cotação mais recente dos últimos 10 dias (MM-DD-AAAA, fuso de Brasília)
+            const day = ms => { const d = new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }).split('-'); return d[1] + '-' + d[2] + '-' + d[0]; };
+            return "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@dataInicial='" +
+                day(Date.now() - 10 * 86400000) + "'&@dataFinalCotacao='" + day(Date.now()) + "'&$format=json&$orderby=dataHoraCotacao%20desc&$top=1&$select=cotacaoCompra,cotacaoVenda,dataHoraCotacao";
+        }
         if (src === 'football' || src === 'table' || src === 'league') {
             const id = String(p.league || ''); if (!LEAGUES[id]) return '';
             const base = 'https://www.thesportsdb.com/api/v1/json/123/';
@@ -1078,10 +1107,12 @@
             if (Ext._flight[key]) return Ext._flight[key];
             const timeout = (p, ms) => Promise.race([p, new Promise((res, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
             const viaFn = /^https?:$/.test(location.protocol) ? fetch(root() + 'api/ext?src=' + encodeURIComponent(src) + (qs ? '&' + qs : ''), { headers: { Accept: 'application/json' } })
-                .then(r => { if (r.status === 404 && !/json/.test(r.headers.get('content-type') || '')) throw new Error('nofn'); if (!r.ok) throw new Error('http ' + r.status); return r.json().then(d => ({ d, at: Date.parse(r.headers.get('X-JB-Fetched') || '') || now })); })
+                .then(r => { if (r.status === 404 && !/json/.test(r.headers.get('content-type') || '')) throw new Error('nofn'); if (!r.ok) throw new Error('http ' + r.status); return r.json().then(d => ({ d, at: Date.parse(r.headers.get('X-JB-Fetched') || '') || now, stale: r.headers.get('X-JB-Stale') === '1' })); })
                 : Promise.reject(new Error('nofn'));
             const direct = () => { const url = extDirect(src, params); if (!url) return Promise.reject(new Error('bad')); return fetch(url).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.text().then(t => ({ d: JSON.parse(t.trim() || '{}'), at: now })); }); };
             const flight = Ext._flight[key] = timeout(viaFn.catch(e => { if (e.message === 'nofn') return direct(); throw e; }), 15000).then(res => {
+                // Cópia de reserva da Function (fonte fora do ar): mostra como antiga e não guarda por cima
+                if (res.stale) return hit && (hit.at || hit.t) > res.at ? { data: hit.d, at: hit.at || hit.t, stale: true } : { data: res.d, at: res.at, stale: true };
                 const all = extCache();
                 all[key] = { t: now, at: res.at, d: res.d };
                 // Guarda só as 40 consultas mais recentes
@@ -1519,19 +1550,72 @@
     const flush = () => Promise.resolve(storageOk);
 
     // CAPTCHA (Cloudflare Turnstile): só existe no modo Supabase (supabase-backend.js). Aqui não faz nada.
-    const Captcha = { enabled: false, mount() { return { token: () => Promise.resolve(''), reset() { } }; } };
+    const Captcha = { enabled: false, mount() { return { token: () => Promise.resolve(''), reset() { } }; }, pass: () => Promise.resolve({ ok: true, skipped: true }) };
     // Central de Segurança do painel: só no modo Supabase.
     const Security = { overview: () => Promise.resolve(null), audit: () => Promise.resolve(null) };
+    // Sessões, banimentos e integrações RSS dependem do banco (Supabase): no modo local só a leitura
+    // da lista de contas funciona (para conferir a tela); as ações respondem com este aviso.
+    const ONLY_REMOTE = { ok: false, error: 'Disponível só no site publicado (Supabase).' };
+    const Sessions = { list: () => Promise.resolve(ONLY_REMOTE), end: () => Promise.resolve(ONLY_REMOTE), endOthers: () => Promise.resolve(ONLY_REMOTE) };
+    const Moderation = {
+        users({ query = '', filter = '', limit = 25, offset = 0 } = {}) {
+            if (!Auth.isEditor()) return Promise.resolve({ ok: false, error: 'Sem permissão.' });
+            const q = String(query).trim().toLowerCase();
+            const all = Auth.users().filter(u => (!q || (u.name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q)) &&
+                (filter === 'equipe' ? isStaffRole(u.role) : filter === 'leitores' ? u.role === 'leitor' : filter === 'sem_idade' ? !u.ageVerified : filter === 'banidos' || filter === 'sem_mfa' ? false : true))
+                .sort((a, b) => new Date(b.created || 0) - new Date(a.created || 0));
+            return Promise.resolve({ ok: true, total: all.length, rows: all.slice(offset, offset + limit).map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role, created: u.created, lastSignIn: null, ageOk: !!u.ageVerified, mfa: false, badges: u.badges || [], sessions: 0, ban: null })) });
+        },
+        detail: () => Promise.resolve({ ok: true, sessions: [], bans: [], history: [], recovery: {} }),
+        ban: () => Promise.resolve(ONLY_REMOTE), unban: () => Promise.resolve(ONLY_REMOTE),
+        blockNetwork: () => Promise.resolve(ONLY_REMOTE), unblock: () => Promise.resolve(ONLY_REMOTE), blocks: () => Promise.resolve([])
+    };
+    const RSS = {
+        items: () => Promise.resolve([]), sources: () => Promise.resolve({ ok: true, sources: [] }),
+        add: () => Promise.resolve(ONLY_REMOTE), review: () => Promise.resolve(ONLY_REMOTE), toggle: () => Promise.resolve(ONLY_REMOTE),
+        remove: () => Promise.resolve(ONLY_REMOTE), sync: () => Promise.resolve(ONLY_REMOTE)
+    };
+
+    // "Chrome no Windows" a partir do User-Agent de uma sessão (só para a pessoa reconhecer o aparelho)
+    const deviceLabel = ua => {
+        ua = String(ua || '');
+        const b = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox\//.test(ua) ? 'Firefox'
+            : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+        const o = /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : '';
+        return b && o ? b + ' no ' + o : b || o || 'Navegador desconhecido';
+    };
+
+    /* ---------- Paginação ----------
+       paginate(lista, página, tamanho) → { items, page, pages, total } (a página é corrigida para o intervalo).
+       pagerHTML(página, páginas, rótulo): navegação acessível; cada botão tem data-page (a página trata o clique). */
+    const paginate = (list, page, size) => {
+        const pages = Math.max(1, Math.ceil(list.length / size)), p = Math.min(Math.max(1, parseInt(page, 10) || 1), pages);
+        return { items: list.slice((p - 1) * size, p * size), page: p, pages, total: list.length };
+    };
+    const pagerHTML = (page, pages, label) => {
+        if (!(pages > 1)) return '';
+        const item = (p, text, aria) => '<li class="page-item' + (p === page ? ' active' : '') + '"><button type="button" class="page-link" data-page="' + p + '"' +
+            (p === page ? ' aria-current="page"' : '') + (aria ? ' aria-label="' + aria + '"' : '') + '>' + text + '</button></li>';
+        const off = text => '<li class="page-item disabled"><span class="page-link" aria-hidden="true">' + text + '</span></li>';
+        const nums = [];
+        [1, page - 1, page, page + 1, pages].forEach(p => { if (p >= 1 && p <= pages && !nums.includes(p)) nums.push(p); });
+        nums.sort((a, b) => a - b);
+        let html = page > 1 ? item(page - 1, '‹ Anterior', 'Página anterior') : off('‹ Anterior');
+        nums.forEach((p, i) => { if (i && p - nums[i - 1] > 1) html += off('…'); html += item(p, String(p), 'Página ' + p); });
+        html += page < pages ? item(page + 1, 'Próxima ›', 'Próxima página') : off('Próxima ›');
+        return '<nav class="jb-pager" aria-label="' + esc(label || 'Paginação') + '"><ul class="pagination pagination-sm flex-wrap justify-content-center mb-1">' + html + '</ul>' +
+            '<p class="jb-pager-info">Página ' + page + ' de ' + pages + '</p></nav>';
+    };
 
     if (!remote) { seed(); Badges.load(); }   // no modo Supabase os dados vêm do servidor
     window.JB = {
-        remote, mode: 'local', ready: Promise.resolve(), authReady: Promise.resolve(), loadError: null, flush, storageOk: () => storageOk, PASSWORD_MIN, MIN_AGE, KEYS, Captcha, Security,
+        remote, mode: 'local', ready: Promise.resolve(), authReady: Promise.resolve(), loadError: null, flush, storageOk: () => storageOk, PASSWORD_MIN, MIN_AGE, KEYS, Captcha, Security, Sessions, Moderation, RSS, DECORATIONS,
         CATEGORIES, KINDS, SUBJECTS, EDUCA_KINDS, ALL_CATEGORIES, ALL_KINDS, DIVISIONS, VERDICTS, OPINION_KINDS, VERSIONED, IMAGES, STATUS, STATUS_FLOW, ROLES, STAFF_ROLES, JOURNALIST_STATUSES,
         BADGES, BADGE_COLORS, DEFAULT_PLACE,
         CHART_TYPES, News, Authors, Versions, Auth, Members, Reports, Cookies, Views, Favs, History, Comments, Newsletter, Theme, A11y, Media, Drafts, Site,
         Tags, Badges, Follows, Notifications, Push, Visits, Ext,
         _internal: { setBadgeCatalog, lastDays, newVisitorToday, todaySP },
         util: { isPublished, isScheduled, withDefaults, changeKind, wasUpdated, avatarHTML, readingTime, root, esc, imgSrc, safeImg, timeAgo, fmtDate, articleUrl, authorUrl, profileUrl, roleLabel, isStaffRole, sealHTML, officialSealHTML, badgeSpan, profileBadgesHTML, newsBadgesHTML, catLabel, catUrl, catTag, kindLabel, safeUrl, verdictBadge, liveBadge, badgesHTML, newsCard,
-            bylineNames, bylineHTML, creditNames, creditsHTML, sameName, tagsHTML, tagUrl, slugify, greeting, divisionOf, texToMathML, chartHTML, barChartHTML, chartItems, parseVideo, videoHTML, videoPageUrl, inlineHTML, blockOf, imgBlock, bodyHTML, plainText, loadingHTML, errorHTML, passwordIssues, ageFrom }
+            bylineNames, bylineHTML, creditNames, creditsHTML, sameName, tagsHTML, tagUrl, slugify, greeting, divisionOf, texToMathML, chartHTML, barChartHTML, chartItems, parseVideo, videoHTML, videoPageUrl, inlineHTML, blockOf, imgBlock, bodyHTML, plainText, loadingHTML, errorHTML, passwordIssues, ageFrom, paginate, pagerHTML, deviceLabel }
     };
 })();
