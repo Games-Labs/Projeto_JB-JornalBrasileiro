@@ -90,8 +90,7 @@ JB.ready.then(function () {
         adv.elements.cat.innerHTML += Object.keys(CATEGORIES).map(k => '<option value="' + k + '">' + esc(CATEGORIES[k].label) + '</option>').join('');
         adv.elements.kind.innerHTML += Object.keys(KINDS).map(k => '<option value="' + k + '">' + esc(KINDS[k]) + '</option>').join('');
         adv.elements.q.value = q; adv.elements.author.value = author; adv.elements.cat.value = cat; adv.elements.kind.value = kindParam;
-        adv.elements.from.value = from; adv.elements.to.value = to;
-        if (author || from || to || kindParam) document.getElementById('adv-box').open = true;
+        adv.elements.from.value = from; adv.elements.to.value = to;   // a caixa já vem aberta (atributo open no HTML)
     }
 
     /* Barra de filtros: editorias (noticias.html), vereditos (verificação) ou tipos (opinião) */
