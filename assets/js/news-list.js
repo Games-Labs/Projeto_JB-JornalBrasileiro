@@ -83,7 +83,7 @@ JB.ready.then(function () {
     }
 
     /* Busca avançada (somente em noticias.html) */
-    const adv = document.getElementById('adv-form');
+    const adv = document.getElementById('busca-avancada-form');
     if (adv) {
         const authors = [...new Set(News.all().map(n => n.author))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
         adv.elements.author.innerHTML += authors.map(a => '<option>' + esc(a) + '</option>').join('');
