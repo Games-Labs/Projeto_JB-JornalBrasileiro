@@ -758,6 +758,15 @@ a.stat-card:hover, a.stat-card:focus-visible { border-color: var(--jb-accent); }
 .special-card p { color: var(--jb-muted); }
 .special-card h3 a, .editorial-card h3 a, .column-card h3 a { color: var(--jb-ink); }
 .special-card h3 a:hover, .editorial-card h3 a:hover, .column-card h3 a:hover { color: var(--jb-accent); }
+/* Especial da semana: com o Resumo do dia ao lado (a partir de 992 px), o começo do texto da reportagem
+   ocupa a altura que sobra embaixo do cartão (home.js, fitExcerpt); sem espaço para 2 linhas, some */
+#home-special-body > .fit-excerpt { display: none; }
+@media (min-width: 992px) {
+    #home-special:not([hidden]), #home-special-body { display: flex; flex-direction: column; }
+    #home-special-body { flex: 1 1 auto; }
+    #home-special-body > .special-card { flex-shrink: 0; }
+    #home-special-body > .fit-excerpt { display: block; flex: 1 1 0; min-height: 0; margin-top: 16px; font-size: calc(1rem * var(--jb-fs)); }
+}
 .editorial-card { display: flex; flex-direction: column; height: 100%; padding: 24px; border-left: 5px solid var(--cat-opiniao); border-radius: var(--jb-radius); }
 .editorial-card h3 { font-size: calc(1.55rem * var(--jb-fs)); line-height: 1.22; margin: 12px 0; font-style: italic; font-weight: 700; }
 .editorial-card > * { flex-shrink: 0; }
@@ -1667,6 +1676,9 @@ html.jb-lockdown #site-top, html.jb-lockdown main, html.jb-lockdown #site-bottom
    prévias da aba Aparência). Fica no fluxo da página: não cobre botão nem texto. Uma peça por <i>, a cada
    50 px, penduradas num fio em curvas; o formato muda com a data (lâmpada, estrela, losango, ovo, bandeirinha). */
 .deco-garland { --deco-wire: #5B5650; --deco-4: var(--deco-1); position: relative; display: flex; height: 42px; overflow: hidden; pointer-events: none; user-select: none; }
+/* Corta só na horizontal (64 peças passam da largura da tela): o brilho das lâmpadas pode passar da
+   altura do cordão em vez de terminar numa linha reta. Sem suporte a clip, fica o hidden acima. */
+@supports (overflow-x: clip) { .deco-garland { overflow-x: clip; overflow-y: visible; } }
 :root[data-bs-theme="dark"] .deco-garland { --deco-wire: #8D877E; }
 .deco-garland::before { content: ""; position: absolute; inset: 0 0 auto; height: 24px; background: var(--deco-wire);
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='24'%3E%3Cpath d='M0 3 Q25 21 50 3' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 0 0 / 50px 24px repeat-x; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='24'%3E%3Cpath d='M0 3 Q25 21 50 3' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 0 0 / 50px 24px repeat-x; }

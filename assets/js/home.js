@@ -161,7 +161,9 @@ JB.ready.then(function () {
         $('home-special-body').innerHTML = '<article class="special-card"><img src="' + esc(util.imgSrc(special)) + '" alt="' + esc(special.title) + '" loading="lazy">' +
             '<div>' + util.badgesHTML(special) + util.catTag(special.category) +
             '<h3><a href="' + esc(util.articleUrl(special)) + '">' + esc(special.title) + '</a></h3><p>' + esc(special.subtitle) + '</p>' +
-            '<span class="meta-info">' + util.readingTime(special) + ' min de leitura • Por ' + esc(special.author) + '</span></div></article>';
+            '<span class="meta-info">' + util.readingTime(special) + ' min de leitura • Por ' + esc(special.author) + '</span></div></article>' +
+            excerptHTML(special, '', true);   // começo do texto embaixo do cartão, na altura que o Resumo do dia deixa livre
+        fitExcerpt($('home-special-body'));
     }
 
     /* 6. Blocos por editoria */
