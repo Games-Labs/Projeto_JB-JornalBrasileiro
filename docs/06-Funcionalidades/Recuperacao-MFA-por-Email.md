@@ -1,6 +1,6 @@
 ---
 tags: [funcionalidade, seguranca, mfa]
-estado: implementado no código; migração 17 🔲 não aplicada (ensaiada); depende do template de e-mail com {{ .Token }}; fluxo completo não testado com conta real
+estado: implementado no código; migração 17 ✅ aplicada em 05/12/2026; depende do template de e-mail com {{ .Token }}; fluxo completo não testado com conta real
 atualizado: 2026-12-05
 ---
 

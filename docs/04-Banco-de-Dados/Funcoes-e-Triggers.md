@@ -38,7 +38,7 @@ Fonte: `supabase/01_schema.sql`. Quando uma função aparece mais de uma vez no 
 | `news_clear_updated` | news (insert) | zera `updated_at` |
 | `news_set_creator` / `news_set_editors` | news | criador = `auth.uid()` imutável; só criador/editor altera `editors` |
 | `news_clean_labels` | news | descarta tags/selos inexistentes ou inativos |
-| `news_guard_featured` (migração 15, 🔲 não aplicada) | news | antes de insert/update: se `current_user` é anon/authenticated e não `is_editor()`, `featured` volta ao valor anterior (ou false) |
+| `news_guard_featured` (migração 15, ✅ aplicada em 05/12/2026) | news | antes de insert/update: se `current_user` é anon/authenticated e não `is_editor()`, `featured` volta ao valor anterior (ou false) |
 | `news_notify` (after update) | news | notifica quem segue / cobertura ao vivo → `notify_users` |
 | `comments_set_author` / `comments_protect_update` | comments | força autoria/nome; update só altera `text`, `edited_at` pelo banco |
 | `throttle_*` (`throttle_inserts`) | comments, reports, newsletter | 5 comentários/min por conta; visitantes 150/10 min; 150 denúncias e 150 inscrições/10 min (globais) |

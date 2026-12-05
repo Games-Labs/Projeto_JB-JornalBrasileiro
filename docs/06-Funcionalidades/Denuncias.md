@@ -14,7 +14,7 @@ estado: implementado
 
 **Atualização 04/12/2026**: campo "Relato detalhado" com altura mínima 150 px, máxima 400 px e redimensionamento só vertical (regra só para `#relato`); imagem de fundo nova (`assets/img/institucional/denuncia-*.webp`); CAPTCHA conferido no servidor antes do insert ([[CAPTCHA-Comentarios-e-Denuncias]]) — se recusado, o texto continua no formulário.
 
-## Anonimato garantido pelo banco (migração 18, 🔲 não aplicada; ensaiada em 05/12/2026)
+## Anonimato garantido pelo banco (migração 18, ✅ aplicada em 05/12/2026)
 A tabela `reports` nunca teve a conta de quem enviou; os rastros eram outros. Agora, no insert (gatilho `reports_protect`):
 - **Toda denúncia**: cada anexo precisa ser um objeto do bucket `report-files` enviado pela **própria conta** (`owner_id`); caminho inventado ou arquivo de outra pessoa = "anexo inválido".
 - **Anônima**: `name` e `email` vazios (check `reports_anonymous_blank` impede o contrário), anexos renomeados `anexo-1.pdf`, `anexo-2.jpg`… (o nome original pode ter o nome da pessoa), `attachment` legado vira "anexo", **hora arredondada para a hora cheia** e os arquivos perdem o dono no Storage (`owner`/`owner_id` nulos).

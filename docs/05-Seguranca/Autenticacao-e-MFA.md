@@ -28,7 +28,7 @@ Login **simulado** (hash fraco), admin demo semeado **só no modo local**, nada 
 
 ## Riscos / lacunas
 - ❓ Configurações do painel Supabase (SMTP, Redirect URLs, template com `{{ .Token }}`, Turnstile secret, MFA TOTP, Google) não são verificáveis pelo repositório. Ver [[Duvidas-Nao-Verificadas]].
-- Códigos de recuperação do MFA dependem da migração 17 (🔲 não aplicada); até lá só a recuperação pelo e-mail (sem senha) com espera de 24 h.
+- Códigos de recuperação do MFA: migração 17 (✅ aplicada em 05/12/2026); a recuperação pelo e-mail passou a pedir a senha e, para a equipe, a aprovação de um administrador.
 - Sessões: a pessoa vê e encerra as próprias em `seguranca.html` ([[Sessoes-e-Dispositivos]]); `my_role()` exige sessão viva.
 
 ## PKCE e reautenticação (05/12/2026)

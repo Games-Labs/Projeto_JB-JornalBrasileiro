@@ -29,9 +29,9 @@ Origem: README ("Pendências e riscos conhecidos"), DEPLOY ("Limites conhecidos"
 - [x] Banimento de contas e bloqueio de rede no painel (04/12/2026, [[Moderacao-de-Contas]]).
 - [ ] supabase-js atualizado para a 2.120.0 no código em 05/12/2026 — falta o teste com contas reais no site publicado; cópia da 2.45.4 em `Temporario/` para voltar ([[Supabase-JS-Versao]]).
 - [ ] 🔎 Restringir `select` de `news` (ocultar `created_by`/`editors` a anon) ou aceitar o risco.
-- [x] Professor só no Educa: migração 16 escrita e ensaiada em 05/12/2026 (🔲 aplicar). Texto anterior: 🔎 Revisar se `professor` deve ler tudo (`is_staff`) — auditoria de 05/12/2026 subiu para média: proposta `is_newsroom()` + leitura do professor só na divisão `educa`.
+- [x] Professor só no Educa: migração 16 escrita, ensaiada e ✅ aplicada em 05/12/2026. Texto anterior: 🔎 Revisar se `professor` deve ler tudo (`is_staff`) — auditoria de 05/12/2026 subiu para média: proposta `is_newsroom()` + leitura do professor só na divisão `educa`.
 - [x] Migração 15 aplicada em 05/12/2026.
-- [x] Recuperação do MFA endurecida (senha, aprovação do admin para equipe, códigos) — migração 17 🔲 aplicar.
+- [x] Recuperação do MFA endurecida (senha, aprovação do admin para equipe, códigos) — migração 17 ✅ aplicada em 05/12/2026.
 - [ ] Anonimato da denúncia no banco (nome/e-mail vazios obrigatórios, anexo sem dono) — decisão.
 - [ ] Tamanho mínimo dos segredos do Vault e chave explícita para CAPTCHA obrigatório (falhar fechado) — decisão.
 - [ ] Cargos: dados de sessão dos admins só para admin, trava de último admin, regra para desligar o bloqueio — decisão.
@@ -88,7 +88,7 @@ Origem: README ("Pendências e riscos conhecidos"), DEPLOY ("Limites conhecidos"
 - [x] Erro de console no `educa.html` com o JB Educa oculto e rolagem horizontal de 46 px em `cotacoes.html` (390 px) — [[JB-Educa]], [[CSS-Temas-e-Acessibilidade]].
 
 ## Rodada de 05/12/2026 (professor, MFA, denúncias, PKCE)
-- [ ] 🔲 **Aplicar as migrações 16, 17 e 18** (nessa ordem) **junto com o deploy do front** — precisa da sua autorização. A 17 remove `mfa_recovery_request()` sem argumento: o site antigo publicado não registra pedidos de recuperação depois dela (falha segura); o site novo funciona com e sem a 17.
+- [x] **Migrações 16, 17 e 18 aplicadas** (nessa ordem) em 05/12/2026, logo depois do deploy do commit `600fe9d` (site conferido no ar antes; SQL aplicado idêntico aos arquivos).
 - [ ] Depois de aplicar: rodar o checklist "Depois das migrações 16–18 e do PKCE" ([[Checklist-de-Verificacao-Manual]]) com contas de teste.
 - [ ] Opcional: avisar o dono por **e-mail** quando alguém pede a recuperação do MFA (hoje sino + push).
 - [ ] Opcional: retenção de `audit_log` também para `account.mfa.code_failed` (cresce com tentativas).

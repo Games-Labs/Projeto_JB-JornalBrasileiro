@@ -89,7 +89,7 @@ Chrome headless via CDP contra servidor local que aplica o `_headers` (CSP real)
 | Modo local (professor, denúncia anônima, painel) | Chrome headless, `t-local17.mjs` | professor: rascunho do jornal some, Educa fica, menu e página de audiência fechados, quadro de visitas oculto; anônima com `anexo-N`, hora cheia; painel com "Identificadas (1)"/"Anônimas (1)", "15 minutos"; campo do código do e-mail no perfil; troca de senha local ok ✅ |
 | PKCE e tela de segurança (modo Supabase) | `t-sb17.mjs` contra cópia do site com uma conta **simulada** em script de teste | `login.html?code=` sem verifier: "E-mail confirmado…" e `code` some da URL; `redefinir-senha.html?code=` sem verifier: "Abra o link no mesmo navegador"; com verifier de recuperação e código falso: o supabase-js tenta a troca (`grant_type=pkce`) e a tela diz "Link expirado"; códigos (gerar, 10, copiar/baixar/"Já guardei", confirmação ao regerar, 390 px sem rolagem); usar código (formato, errado, certo → tela de ativar app); recuperação por e-mail com senha errada/certa e "Aguardando a aprovação" ✅ |
 | Regressão | varredura de console/CSP/rolagem: 22 páginas públicas (Supabase) + 15 de conta/painel (local, admin) em 390 e 1500 px; `t-auth.mjs` (login/cadastro/`next`); `t-credit.mjs` (editor em `file://`) | tudo limpo ✅ |
-**Não testado**: nada disso com **contas reais** (códigos de verdade, e-mail de reautenticação, link PKCE do e-mail real, aprovação de um admin real); migrações 16–18 aplicadas de verdade.
+**Não testado**: nada disso com **contas reais** (códigos de verdade, e-mail de reautenticação, link PKCE do e-mail real, aprovação de um admin real). (Migrações 16–18 aplicadas em 05/12/2026.)
 
 ## supabase-js 2.120.0 (05/12/2026)
 | Teste | Como | Resultado |
@@ -102,3 +102,9 @@ Chrome headless via CDP contra servidor local que aplica o `_headers` (CSP real)
 | Regressão local | `t-auth.mjs`, `t-local17.mjs`, `t-credit.mjs` | ok |
 
 **Não testado**: login real, MFA real, troca/recuperação de senha real, upload real com a versão nova (precisa de contas; ver [[Checklist-de-Verificacao-Manual]]).
+
+## Depois do deploy de `600fe9d` e das migrações 16–18 (05/12/2026)
+- Arquivos servidos em `jornalbrasileiro.pages.dev` conferidos com o commit (supabase-js, `supabase-backend.js`, `seguranca.js`, `admin.js`, `auth.js`, `layout.js`, `storage.js`, `style.css`).
+- Banco: função, tabela, colunas, gatilho e check novos presentes; `anon` sem acesso às funções/tabela novas; Security Advisor só com os avisos intencionais.
+- Varredura no site publicado: 44/44 limpas, ignorando dois scripts externos bloqueados pela CSP: o do antivírus da máquina de teste (Kaspersky) e o `beacon.min.js` do **Cloudflare Web Analytics**, que o Cloudflare está injetando (ver [[Cloudflare-Pages-e-Deploy]] e o `DEPLOY.md`: deixar desligado).
+- Falta: o checklist com contas reais ([[Checklist-de-Verificacao-Manual]]).

@@ -48,9 +48,9 @@ Comparado com o código; nada foi aplicado em produção. "Decisão" = precisa d
 | Achado | Situação |
 |---|---|
 | Médio 1: jornalista/professor gravam campos da coordenação | **`featured` (manchete) protegido no banco** pela migração 15 (`news_guard_featured`; valor ignorado sem erro, 🔲 não aplicada; ensaio em transação desfeita ok). Data, selos e autor **continuam livres** de propósito: o editor oferece esses campos a quem escreve. Mudança depois de "aprovada": a política só permite em rascunho/revisão/aprovada (publicada não). Travar mais = decisão |
-| Médio 2: professor lê tudo | **feito (decisão de 05/12/2026)**: migração 16 com `is_newsroom()`; ensaiada; 🔲 aplicar junto com o deploy |
+| Médio 2: professor lê tudo | **feito (decisão de 05/12/2026)**: migração 16 com `is_newsroom()`; ✅ aplicada em 05/12/2026 junto com o deploy |
 | Médio 3: MFA recuperável só com o e-mail | **feito (decisão de 05/12/2026)**: migração 17 (códigos de uso único com hash, senha no pedido, aprovação do admin para equipe, auditoria e avisos); ensaiada; 🔲 aplicar junto com o deploy. Aviso por **e-mail** ao dono não foi feito (o site não envia e-mails próprios; sino + push) |
-| Médio 4: denúncia anônima ligada à conta | **feito (decisão de 05/12/2026)**: migração 18; ensaiada; 🔲 aplicar junto com o deploy |
+| Médio 4: denúncia anônima ligada à conta | **feito (decisão de 05/12/2026)**: migração 18; ✅ aplicada em 05/12/2026 junto com o deploy |
 | Médio 5: `/docs`, `/supabase`, `exemplosecret.env` publicados | **não alterado**: o repositório no GitHub é público, então esconder no site não protege nada. Continua valendo: nada sensível em `docs/` (risco 1) |
 | Baixo: leitor de RSS sem prazo depois dos primeiros dados | **corrigido** em `functions/api/rss.js`: 8 s por etapa valendo até o fim do corpo e 15 s no total (teste com servidor lento, travado, grande, redirecionamento e endereço privado). Nomes de domínio que apontam para IP interno: o Cloudflare não deixa a Function abrir rede privada (❓ conferir) |
 | Baixo: HSTS sem subdomínios | **não alterado**: `includeSubDomains` afetaria subdomínios de um domínio próprio futuro |

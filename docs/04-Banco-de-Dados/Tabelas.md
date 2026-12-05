@@ -47,5 +47,5 @@ Fonte: `supabase/01_schema.sql` (espelha as migrações 04–11). Todas com RLS 
 
 `site_settings` ganhou `educa_visible`, `decoration`, `banner_message` (≤200, sem `<`/`>`), `decoration_starts`, `decoration_ends`, `appearance_changed_at`, `appearance_changed_by` ([[Aparencia-do-Site]]). Migração 14 (🔲 não aplicada): `banner_style` (`'' | verde | vermelho | azul | dourado | grafite`).
 
-## Migração 18 (🔲 não aplicada)
+## Migração 18 (✅ aplicada em 05/12/2026)
 `reports`: check `reports_anonymous_blank` (`not anonymous or (name = '' and email = '')`) e gatilho `reports_protect` ([[Denuncias]]).

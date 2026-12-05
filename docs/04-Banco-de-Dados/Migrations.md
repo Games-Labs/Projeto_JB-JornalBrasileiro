@@ -31,7 +31,7 @@ tags: [banco, migrations]
 - ✅ **Verificado em 04/12/2026** no projeto real: todas aplicadas (01→11 e mais 5 migrações extras que não têm arquivo em `supabase/`: ver [[Estado-Real-Supabase]]).
 - ✅ **12 aplicada em 04/12/2026** (nome `jb_contas_moderacao_config`), depois de um ensaio completo numa transação revertida (76 checagens de RLS/permissões/fluxos, 0 falhas; conferido que nada persistiu e que o lockdown continuou ligado). Security Advisor sem achados novos.
 - ✅ **14 e 15 aplicadas em 05/12/2026** (`apply_migration`, nomes `14_cor_mensagem_topo` e `15_manchete_so_coordenacao`), na ordem, depois de conferir os SQLs e ensaiar.
-- 🔲 **16, 17 e 18 ensaiadas em 05/12/2026** numa única transação desfeita no projeto real (professor/jornalista/leitor/admin fictícios; todas as checagens ok; depois conferido que nada persistiu). **Aplicar só com autorização e junto do deploy do front** (a 17 troca a assinatura de `mfa_recovery_request`). Ordem: 16 → 17 → 18.
+- ✅ **16, 17 e 18 aplicadas em 05/12/2026** (`16_professor_so_educa`, `17_mfa_codigos_recuperacao`, `18_denuncias_anonimas` na lista de migrações do Supabase), nessa ordem, logo depois do deploy do commit `600fe9d`; antes, ensaiadas numa transação desfeita, e o SQL aplicado conferido igual aos arquivos.
 - Materiais de exemplo do Educa **não** estão no banco publicado (confirmado: 0 matérias `educa`, 0 tags).
 - Sem as migrações o site continua no ar degradado (`compat`), exceto: sem 05 e 07 não carrega notícias; **sem a 10, visitantes ainda comentam/denunciam sem conta** pelo banco (DEPLOY.md).
 - Atenção ao 08: depois dele a equipe inteira (inclusive admin) só tem poderes após confirmar idade e ativar MFA.
