@@ -10,6 +10,7 @@ Modelo: `exemplosecret.env` → copiar para `.env` (ignorado). **Nenhum valor re
 |---|---|---|---|
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Cloudflare (opcional) | sim | Functions; padrão = valores de `config.js` |
 | `THESPORTSDB_KEY` | Cloudflare (Secret, opcional) | não | futebol (sem ela usa chave pública de teste) |
+| `AWESOMEAPI_KEY` | Cloudflare (Secret, recomendada) | não | cotações em tempo real (sem ela a AwesomeAPI recusa os IPs do Cloudflare e vale a reserva diária) |
 | `VAPID_PRIVATE_KEY` | Cloudflare **Secret** | **não** | assinar push |
 | `VAPID_PUBLIC_KEY` | `config.js` (e Cloudflare se trocar o par) | sim | inscrição/assinatura |
 | `PUSH_HOOK_SECRET` | Cloudflare **Secret** + Vault `jb_push_hook_secret` | **não** | autoriza o banco a chamar `/api/push` |

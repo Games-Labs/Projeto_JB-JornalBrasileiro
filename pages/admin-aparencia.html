@@ -36,56 +36,89 @@
                 <header class="admin-head">
                     <p class="admin-kicker">Painel Administrativo</p>
                     <h1 class="page-title">Aparência do site</h1>
-                    <p class="page-lead">Mostrar ou ocultar o JB Educa, decoração de datas comemorativas e uma mensagem curta no topo, com agenda. Só administradores mudam; a coordenação vê.</p>
+                    <p class="page-lead">Decoração de datas comemorativas, mensagem no topo com agenda e visibilidade do JB Educa. Só administradores mudam; a coordenação vê.</p>
                 </header>
                 <div class="role-note mb-3" id="role-note"></div>
                 <div class="alert" id="admin-msg" role="status" hidden></div>
                 <div id="admin-section">
-                    <div class="row g-4">
-                        <div class="col-lg-7">
-                            <form id="look-form" class="panel-box" method="post" novalidate>
-                                <fieldset id="look-fields">
-                                    <h2 class="h5">JB Educa</h2>
-                                    <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" role="switch" id="look-educa" name="educa"><label class="form-check-label" for="look-educa">Mostrar o JB Educa para o público</label></div>
-                                    <p class="small text-muted">Desligado, os links do menu, da capa e do rodapé somem e a página da divisão mostra um aviso. A equipe continua abrindo a página, e os materiais continuam salvos.</p>
-                                    <hr>
-                                    <h2 class="h5">Decoração e mensagem</h2>
-                                    <div class="mb-3"><label class="form-label small fw-bold" for="look-deco">Decoração temática</label>
-                                        <select class="form-select" id="look-deco" name="decoration">
-                                            <option value="">Nenhuma</option><option value="natal">Natal</option><option value="ano-novo">Ano-novo</option><option value="carnaval">Carnaval</option>
-                                            <option value="pascoa">Páscoa</option><option value="junina">Festa junina</option><option value="independencia">Independência</option>
-                                        </select>
-                                        <div class="form-text">Uma faixa colorida discreta sob o cabeçalho. Fica parada para quem pede menos movimento e some no alto contraste.</div></div>
-                                    <div class="mb-3"><label class="form-label small fw-bold" for="look-banner">Mensagem no topo (opcional)</label>
-                                        <input class="form-control" id="look-banner" name="banner" maxlength="200" placeholder="Ex.: Boas festas! A redação volta ao ritmo normal em 2 de janeiro.">
-                                        <div class="form-text"><span id="look-banner-count">0</span>/200. Só texto: links e HTML não são aceitos.</div></div>
-                                    <div class="row g-2 mb-3">
-                                        <div class="col-sm-6"><label class="form-label small fw-bold" for="look-starts">Começa em (opcional)</label><input type="datetime-local" class="form-control" id="look-starts" name="starts"></div>
-                                        <div class="col-sm-6"><label class="form-label small fw-bold" for="look-ends">Termina em (opcional)</label><input type="datetime-local" class="form-control" id="look-ends" name="ends"></div>
+                    <div class="look-layout">
+                        <form id="look-form" class="look-form" method="post" novalidate>
+                            <fieldset id="look-fields">
+                                <section class="look-block" aria-labelledby="h-look-theme">
+                                    <div class="look-block-head">
+                                        <h2 class="h5" id="h-look-theme">Tema da temporada</h2>
+                                        <p class="small text-muted mb-0">Um cordão decorativo entre o ticker e o cabeçalho e outro acima do rodapé. Fica parado para quem pede menos movimento e some no alto contraste.</p>
                                     </div>
-                                    <p class="small text-muted">Sem datas, a decoração e a mensagem ficam no ar até você mudar. Fora do período, o site fica normal (o JB Educa não depende da agenda).</p>
-                                    <div class="alert small" id="look-alert" role="status" hidden></div>
-                                    <div class="d-flex flex-wrap gap-2">
-                                        <button class="btn btn-primary" type="submit">Salvar e publicar</button>
-                                        <button class="btn btn-outline-dark" type="button" id="look-reset">Restaurar o padrão</button>
-                                        <button class="btn btn-link" type="button" id="look-undo" hidden>Desfazer alterações não salvas</button>
+                                    <div class="look-themes" id="look-themes" role="radiogroup" aria-labelledby="h-look-theme"></div>
+                                </section>
+                                <section class="look-block" aria-labelledby="h-look-when">
+                                    <div class="look-block-head">
+                                        <h2 class="h5" id="h-look-when">Quando fica no ar</h2>
+                                        <p class="small text-muted mb-0">Sem datas, a decoração e a mensagem ficam até você mudar. Fora do período, o site fica normal (o JB Educa não depende da agenda).</p>
                                     </div>
-                                </fieldset>
-                                <p class="small text-muted mt-3 mb-0" id="look-info"></p>
-                            </form>
-                        </div>
-                        <div class="col-lg-5">
-                            <div class="panel-box">
-                                <h2 class="h5">Prévia</h2>
-                                <p class="small text-muted">Como o topo do site vai ficar (no tema e no contraste que você está usando agora).</p>
-                                <div class="deco-preview" id="look-preview" aria-live="polite">
-                                    <div class="deco-preview-head">Jornal Brasileiro</div>
-                                    <div id="look-preview-strip"></div>
-                                    <div class="p-3 small text-muted">Conteúdo da página…</div>
+                                    <div class="row g-3 align-items-end">
+                                        <div class="col-sm-6 col-xxl-4"><label class="form-label small fw-bold" for="look-starts">Começa em</label><input type="datetime-local" class="form-control" id="look-starts" name="starts"></div>
+                                        <div class="col-sm-6 col-xxl-4"><label class="form-label small fw-bold" for="look-ends">Termina em</label><input type="datetime-local" class="form-control" id="look-ends" name="ends"></div>
+                                        <div class="col-xxl-4 d-flex flex-wrap gap-2">
+                                            <button class="btn btn-outline-dark btn-sm" type="button" id="look-suggest" disabled>Usar o período sugerido</button>
+                                            <button class="btn btn-link btn-sm px-0" type="button" id="look-clear-dates">Sem datas</button>
+                                        </div>
+                                    </div>
+                                </section>
+                                <section class="look-block" aria-labelledby="h-look-msg">
+                                    <div class="look-block-head">
+                                        <h2 class="h5" id="h-look-msg">Mensagem no topo</h2>
+                                        <p class="small text-muted mb-0">Opcional. Aparece numa faixa logo abaixo do cabeçalho, no mesmo período. Só texto: links e HTML não são aceitos.</p>
+                                    </div>
+                                    <label class="visually-hidden" for="look-banner">Mensagem no topo</label>
+                                    <input class="form-control" id="look-banner" name="banner" maxlength="200" placeholder="Ex.: Boas festas! A redação volta ao ritmo normal em 2 de janeiro.">
+                                    <div class="form-text"><span id="look-banner-count">0</span>/200</div>
+                                </section>
+                                <section class="look-block" aria-labelledby="h-look-educa">
+                                    <div class="look-switch-row">
+                                        <div>
+                                            <h2 class="h5" id="h-look-educa">JB Educa</h2>
+                                            <p class="small text-muted mb-0">Desligado, os links do menu, da capa e do rodapé somem e a página da divisão mostra um aviso. A equipe continua abrindo a página, e os materiais continuam salvos.</p>
+                                        </div>
+                                        <div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="look-educa" name="educa"><label class="form-check-label" for="look-educa">Mostrar para o público</label></div>
+                                    </div>
+                                </section>
+                                <div class="alert small" id="look-alert" role="status" hidden></div>
+                                <div class="look-actions">
+                                    <button class="btn btn-primary" type="submit">Salvar e publicar</button>
+                                    <button class="btn btn-outline-dark" type="button" id="look-reset">Restaurar o padrão</button>
+                                    <button class="btn btn-link" type="button" id="look-undo" hidden>Desfazer alterações não salvas</button>
+                                    <span class="look-dirty small" id="look-dirty" hidden>Alterações não salvas</span>
                                 </div>
-                                <p class="small text-muted mt-2 mb-0" id="look-preview-note"></p>
+                            </fieldset>
+                            <p class="small text-muted mt-3 mb-0" id="look-info"></p>
+                        </form>
+                        <aside class="look-preview" aria-labelledby="h-look-preview">
+                            <div class="look-preview-head">
+                                <h2 class="h5 mb-0" id="h-look-preview">Prévia</h2>
+                                <span class="look-status" id="look-status" data-state="off"></span>
                             </div>
-                        </div>
+                            <div class="look-toolbar">
+                                <div class="btn-group btn-group-sm" role="group" aria-label="Tamanho da prévia">
+                                    <button type="button" class="btn btn-outline-dark active" data-look-device="desktop" aria-pressed="true">Computador</button>
+                                    <button type="button" class="btn btn-outline-dark" data-look-device="mobile" aria-pressed="false">Celular</button>
+                                </div>
+                                <div class="btn-group btn-group-sm" role="group" aria-label="Tema da prévia">
+                                    <button type="button" class="btn btn-outline-dark active" data-look-theme="light" aria-pressed="true">Claro</button>
+                                    <button type="button" class="btn btn-outline-dark" data-look-theme="dark" aria-pressed="false">Escuro</button>
+                                </div>
+                            </div>
+                            <div class="look-stage" id="look-stage" data-device="desktop">
+                                <div class="look-device">
+                                    <div class="look-device-bar" aria-hidden="true"><span></span><span></span><span></span><span class="look-url">Capa do Jornal Brasileiro</span></div>
+                                    <div class="look-viewport" id="look-viewport" inert>
+                                        <iframe id="look-frame" data-jb-preview src="../index.html" sandbox="allow-scripts allow-same-origin" referrerpolicy="same-origin" title="Prévia da capa com a aparência escolhida" tabindex="-1"></iframe>
+                                    </div>
+                                </div>
+                            </div>
+                            <p class="small fw-semibold mt-2 mb-1" id="look-preview-note" aria-live="polite"></p>
+                            <p class="small text-muted mb-0" id="look-frame-note">A capa de verdade com o que está no formulário, antes de salvar. Os links da prévia não respondem a cliques.</p>
+                        </aside>
                     </div>
                 </div>
             </div>

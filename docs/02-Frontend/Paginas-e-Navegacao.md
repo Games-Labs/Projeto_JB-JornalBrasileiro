@@ -9,7 +9,7 @@ Contrato de `<body>` e scripts: [[Contrato-de-Pagina-e-Scripts]]. Menu e rodapé
 ## Públicas (indexáveis)
 | Página | `data-page` | Script | Observação |
 |---|---|---|---|
-| `index.html` | inicio | `home.js`, `services.js` | Capa: manchete, últimas, mais lidas, ao vivo, resumo do dia, blocos por editoria, faixa de serviços, saudação por hora (`greet`, 60 s), `fitExcerpt` ajusta a prévia à altura |
+| `index.html` | inicio | `home.js`, `services.js` | Capa (redesenho de 05/12/2026): manchete em destaque (`.lead-story.has-photo`: título sobre a foto; `.no-photo`: só tipográfica; decide `util.hasPhoto`), 3 chamadas (`#front-tops`), linha do tempo das últimas (`#latest-news`), mais lidas, ao vivo, resumo do dia, especial, serviços, blocos por editoria, opinião, checagens, mais notícias, canal de denúncias com foto (`.wb-photo`); saudação por hora (`greet`, 60 s); `fitExcerpt` só no editorial |
 | `pages/noticias.html` | noticias | `news-list.js` | Listagem + filtros; `?cat=` vira página da editoria |
 | `politica`, `economia`, `esportes`, `investigacao` | idem | `news-list.js` (`data-category`, `data-hero`) | Editorias com destaque |
 | `ao-vivo`, `entrevistas` | aovivo, entrevistas | `news-list.js` (`data-kind`) | |

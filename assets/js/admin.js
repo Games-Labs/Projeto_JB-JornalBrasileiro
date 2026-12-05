@@ -908,37 +908,121 @@ JB.authReady.then(function () {
        Aparência do site (coordenação vê; só administrador muda)
        ===================================================================== */
     function initAppearance() {
-        const admin = Auth.isAdmin(), form = $('look-form'), els = form.elements;
+        const admin = Auth.isAdmin(), form = $('look-form');
         const DECO = { natal: 'Natal', 'ano-novo': 'Ano-novo', carnaval: 'Carnaval', pascoa: 'Páscoa', junina: 'Festa junina', independencia: 'Independência' };
         const DEFAULT = { educa: true, decoration: '', banner: '', starts: null, ends: null };
+        // Período sugerido de cada data (o próximo, ou o que está em curso). Páscoa e Carnaval dependem do ano.
+        function easter(y) {
+            const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+                h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+                n = h + l - 7 * m + 114;
+            return new Date(y, Math.floor(n / 31) - 1, (n % 31) + 1);
+        }
+        const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+        const SEASON = {
+            natal: y => [new Date(y, 11, 1), new Date(y + 1, 0, 6)],
+            'ano-novo': y => [new Date(y, 11, 26), new Date(y + 1, 0, 2)],
+            carnaval: y => [addDays(easter(y), -51), addDays(easter(y), -46)],
+            pascoa: y => [addDays(easter(y), -7), addDays(easter(y), 1)],
+            junina: y => [new Date(y, 5, 1), new Date(y, 5, 30)],
+            independencia: y => [new Date(y, 8, 1), new Date(y, 8, 7)]
+        };
+        function season(k) {
+            const now = new Date(), y = now.getFullYear();
+            for (const yy of [y - 1, y, y + 1]) {
+                const [st, en] = SEASON[k](yy), end = new Date(en.getFullYear(), en.getMonth(), en.getDate(), 23, 59);
+                if (end >= now) return [st, end];
+            }
+        }
+        const ddmm = d => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        // Cartões de tema: cada um mostra o cordão de verdade (o mesmo do site) numa miniatura do topo
+        $('look-themes').innerHTML = [['', 'Nenhum']].concat(Object.entries(DECO)).map(([k, label]) => {
+            const per = k ? season(k) : null;
+            if (!k) return '<label class="look-theme is-none"><input type="radio" name="decoration" value=""><span class="look-theme-name">Nenhum</span><span class="look-theme-when">Site sem decoração</span></label>';
+            return '<label class="look-theme"><input type="radio" name="decoration" value="' + esc(k) + '">' +
+                '<span class="look-theme-art" aria-hidden="true"><span class="look-mini-ticker"></span>' + (k ? JB.ui.garland(k) : '<span class="look-mini-plain"></span>') +
+                '<span class="look-mini-head"><b></b><i></i></span><span class="look-mini-lines"></span></span>' +
+                '<span class="look-theme-name">' + esc(label) + '</span><span class="look-theme-when">' + (per ? 'Sugerido: ' + ddmm(per[0]) + ' a ' + ddmm(per[1]) : 'Site sem decoração') + '</span></label>';
+        }).join('');
+        const els = form.elements;
         let saved = null;
         const toLocal = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
         const fromLocal = v => { if (!v) return null; const d = new Date(v); return isNaN(d) ? null : d.toISOString(); };
         const lookAlert = (t, type) => { const m = $('look-alert'); m.className = 'alert small alert-' + (type || 'success'); m.textContent = t; m.hidden = !t; };
         const current = () => ({ educa: els.educa.checked, decoration: els.decoration.value, banner: els.banner.value.trim(), starts: fromLocal(els.starts.value), ends: fromLocal(els.ends.value) });
         function fill(a) {
-            els.educa.checked = a.educa !== false; els.decoration.value = a.decoration || ''; els.banner.value = a.banner || '';
+            // Marca o rádio direto: atribuir '' a um grupo de rádios (RadioNodeList.value) não marca "Nenhum" no Chrome
+            const deco = DECO[a.decoration] ? a.decoration : '';
+            form.querySelectorAll('input[name="decoration"]').forEach(r => { r.checked = r.value === deco; });
+            els.educa.checked = a.educa !== false; els.banner.value = a.banner || '';
             els.starts.value = toLocal(a.starts); els.ends.value = toLocal(a.ends);
             preview();
         }
         const same = (a, b) => a && b && a.educa === b.educa && a.decoration === b.decoration && a.banner === b.banner && (a.starts || null) === (b.starts || null) && (a.ends || null) === (b.ends || null);
         function schedule(a) {
             const now = Date.now(), s = a.starts ? Date.parse(a.starts) : null, e = a.ends ? Date.parse(a.ends) : null;
-            if (!a.decoration && !a.banner) return 'Sem decoração nem mensagem.';
-            if (e && e <= now) return 'Período encerrado em ' + util.fmtDate(a.ends) + ': o site está normal.';
-            if (s && s > now) return 'Agendado: entra no ar em ' + util.fmtDate(a.starts) + (e ? ' e sai em ' + util.fmtDate(a.ends) : '') + '.';
-            return 'No ar agora' + (e ? ', até ' + util.fmtDate(a.ends) : ', sem data para sair') + '.';
+            if (!a.decoration && !a.banner) return { state: 'off', text: 'Sem decoração nem mensagem.' };
+            if (e && e <= now) return { state: 'ended', text: 'Período encerrado em ' + util.fmtDate(a.ends) + ': o site está normal.' };
+            if (s && s > now) return { state: 'scheduled', text: 'Agendado: entra no ar em ' + util.fmtDate(a.starts) + (e ? ' e sai em ' + util.fmtDate(a.ends) : '') + '.' };
+            return { state: 'live', text: 'No ar agora' + (e ? ', até ' + util.fmtDate(a.ends) : ', sem data para sair') + '.' };
         }
+        /* Prévia: a capa de verdade num <iframe data-jb-preview> (layout.js não aplica a aparência salva lá dentro);
+           o painel aplica o que está no formulário com a mesma função do site. Só páginas do próprio JB: o src é
+           fixo no HTML (../index.html), a CSP só deixa 'self' além do Turnstile e do YouTube, e frameWin() recusa
+           qualquer documento que não seja da mesma origem. sandbox="allow-scripts allow-same-origin": a capa
+           precisa de script e o painel precisa ler o documento; navegação do topo, formulários, pop-ups, alert/confirm
+           e downloads ficam bloqueados (com essas duas permissões o sandbox não é barreira contra a própria página,
+           que é nossa; a proteção é a origem fixa, o inert e o pointer-events: none). */
+        const frame = $('look-frame'), stage = $('look-stage'), viewport = $('look-viewport');
+        let frameTheme = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light';
+        function frameWin() { try { const w = frame.contentWindow; return w && w.location.origin === location.origin && w.JB && w.JB.ui && w.JB.ui.appearance ? w : null; } catch (e) { return null; } }
+        function applyFrame() {
+            const w = frameWin();
+            if (!w) return;
+            const a = current(), html = w.document.documentElement;
+            w.document.querySelectorAll('.deco-garland, #site-banner').forEach(el => el.remove());
+            delete html.dataset.decoration; html.classList.remove('jb-no-educa');
+            w.JB.ui.appearance({ educa: a.educa, decoration: a.decoration, banner: a.banner });
+            if (frameTheme === 'dark') html.setAttribute('data-bs-theme', 'dark'); else html.removeAttribute('data-bs-theme');
+        }
+        function fit() {
+            const mobile = stage.dataset.device === 'mobile', W = mobile ? 390 : 1280, k = viewport.clientWidth / W;
+            if (!k) return;
+            frame.style.width = W + 'px'; frame.style.height = Math.ceil(viewport.clientHeight / k) + 'px'; frame.style.transform = 'scale(' + k + ')';
+        }
+        if (window.ResizeObserver) new ResizeObserver(fit).observe(viewport); else window.addEventListener('resize', fit);
+        frame.addEventListener('load', () => {
+            if (frameWin()) { applyFrame(); fit(); return; }
+            // Prévia bloqueada (site aberto como arquivo, ou CSP sem frame-src 'self'): esconde o quadro e explica
+            stage.hidden = true; document.querySelector('.look-toolbar').hidden = true;
+            $('look-frame-note').textContent = 'A prévia da capa não pôde ser montada aqui (o navegador ou a política de segurança do site bloqueou). Os cartões de tema mostram a decoração escolhida.';
+        });
+        const toggle = (attr, val) => document.querySelectorAll('[' + attr + ']').forEach(b => { const on = b.getAttribute(attr) === val; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+        document.querySelectorAll('[data-look-device]').forEach(b => b.addEventListener('click', () => { stage.dataset.device = b.dataset.lookDevice; toggle('data-look-device', b.dataset.lookDevice); fit(); }));
+        document.querySelectorAll('[data-look-theme]').forEach(b => b.addEventListener('click', () => { frameTheme = b.dataset.lookTheme; toggle('data-look-theme', frameTheme); applyFrame(); }));
+        toggle('data-look-theme', frameTheme);
         function preview() {
-            const a = current();
+            const a = current(), sc = schedule(a);
             $('look-banner-count').textContent = String(els.banner.value.length);
-            const box = $('look-preview');
-            if (a.decoration) box.dataset.deco = a.decoration; else delete box.dataset.deco;
-            $('look-preview-strip').innerHTML = (a.decoration ? '<div class="deco-strip" aria-hidden="true"></div>' : '') +
-                (a.banner ? '<div class="site-banner"><div class="container-fluid px-3">' + (a.decoration ? '<span class="site-banner-tag">' + esc(DECO[a.decoration]) + '</span>' : '') + '<span>' + esc(a.banner) + '</span></div></div>' : '');
-            $('look-preview-note').textContent = schedule(a) + (a.educa ? '' : ' JB Educa oculto para o público.') + (document.documentElement.dataset.contrast === 'high' && a.decoration ? ' (No alto contraste a faixa decorativa não aparece.)' : '');
-            $('look-undo').hidden = !saved || same(a, saved);
+            form.querySelectorAll('.look-theme').forEach(l => l.classList.toggle('is-checked', l.querySelector('input').checked));
+            const st = $('look-status');
+            st.dataset.state = sc.state;
+            st.textContent = { off: 'Site sem decoração', ended: 'Período encerrado', scheduled: 'Agendado', live: 'No ar' }[sc.state] + (a.decoration ? ' · ' + DECO[a.decoration] : '');
+            st.title = sc.text;
+            const dirty = !!saved && !same(a, saved);
+            $('look-undo').hidden = !dirty; $('look-dirty').hidden = !dirty;
+            $('look-suggest').disabled = !a.decoration || !!els.decoration[0].disabled;
+            $('look-preview-note').textContent = sc.text + (a.educa ? '' : ' JB Educa oculto para o público.') + (document.documentElement.dataset.contrast === 'high' && a.decoration ? ' No alto contraste o cordão não aparece.' : '');
+            applyFrame();
         }
+        $('look-suggest').addEventListener('click', () => {
+            const k = els.decoration.value, per = k && season(k);
+            if (!per) return;
+            const loc = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+            els.starts.value = loc(per[0]); els.ends.value = loc(per[1]);
+            preview();
+        });
+        $('look-clear-dates').addEventListener('click', () => { els.starts.value = els.ends.value = ''; preview(); });
         form.addEventListener('input', () => { if ($('look-alert').classList.contains('alert-danger')) lookAlert(''); preview(); });
         form.addEventListener('change', preview);
         $('look-reset').addEventListener('click', () => { fill(DEFAULT); lookAlert('Padrão restaurado no formulário (JB Educa visível, sem decoração e sem mensagem). Clique em “Salvar e publicar” para aplicar.', 'info'); });
@@ -954,7 +1038,7 @@ JB.authReady.then(function () {
             const r = await JB.Site.setAppearance(a);
             btn.disabled = false;
             if (!r.ok) return lookAlert(r.error, 'danger');
-            lookAlert('Aparência salva. ' + schedule(a) + ' Quem já está com o site aberto vê a mudança ao trocar de página.');
+            lookAlert('Aparência salva. ' + schedule(a).text + ' Quem já está com o site aberto vê a mudança ao trocar de página.');
             load();
         });
         async function load() {

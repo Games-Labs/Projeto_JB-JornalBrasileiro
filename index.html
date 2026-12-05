@@ -32,13 +32,17 @@
             <p class="greet-hello"><span id="greet-hello">Olá</span><span class="greet-date" id="greet-date"></span></p>
             <a class="greet-weather" id="greet-weather" href="pages/tempo.html" hidden></a>
         </div>
-        <section class="row g-4">
-            <article class="col-lg-8 lead-story" id="lead-story"><div class="jb-loading" role="status"><span class="jb-spinner" aria-hidden="true"></span>Carregando a manchete…</div></article>
-            <aside class="col-lg-4">
-                <h2 class="section-title">Últimas Publicações</h2>
-                <div id="latest-news"><div class="jb-loading" role="status"><span class="jb-spinner" aria-hidden="true"></span>Carregando…</div></div>
-                <a href="pages/noticias.html" class="btn btn-outline-dark btn-sm">Ver todas as notícias</a>
-            </aside>
+        <!-- Primeira dobra: manchete em destaque, chamadas e últimas publicações (home.js) -->
+        <section class="front" aria-label="Manchetes">
+            <article class="lead-story" id="lead-story"><div class="jb-loading" role="status"><span class="jb-spinner" aria-hidden="true"></span>Carregando a manchete…</div></article>
+            <div class="front-grid">
+                <div class="front-tops" id="front-tops"></div>
+                <aside class="front-latest" aria-labelledby="h-latest">
+                    <h2 class="section-title" id="h-latest">Últimas publicações</h2>
+                    <ol class="latest-line" id="latest-news"><li class="jb-loading" role="status"><span class="jb-spinner" aria-hidden="true"></span>Carregando…</li></ol>
+                    <a href="pages/noticias.html" class="btn btn-outline-dark btn-sm">Ver todas as notícias</a>
+                </aside>
+            </div>
         </section>
 
         <!-- Mais lidas: faixa horizontal (na lateral, alongava a coluna e deixava espaço vazio sob a manchete) -->
@@ -135,7 +139,7 @@
 
         <hr class="editorial-divider">
 
-        <section class="whistleblower-box">
+        <section class="whistleblower-box wb-photo">
             <div class="row g-4 align-items-center">
                 <div class="col-lg-8">
                     <span class="badge-urgente">CANAL SEGURO</span>

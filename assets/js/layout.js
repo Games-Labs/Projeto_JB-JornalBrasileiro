@@ -13,6 +13,9 @@
     const { esc, root } = util;
     const R = root();
     const page = document.body.dataset.page || '';
+    // Página aberta dentro da prévia da aba Aparência (<iframe data-jb-preview>): quem manda na decoração é o
+    // painel; a prévia não conta visita, não mostra o aviso de cookies nem aplica a aparência salva.
+    const PREVIEW = (() => { try { return !!(window.frameElement && window.frameElement.hasAttribute('data-jb-preview')); } catch (e) { return false; } })();
 
     /* ---------- Ticker ---------- */
     function tickerTrack(state) {
@@ -311,7 +314,7 @@
     if (main && !main.id) { main.id = 'conteudo'; main.tabIndex = -1; }
     paintA11y();
     JB.ui = { paintA11y };   // páginas que desenham botões de acessibilidade depois chamam de novo
-    initCookies();
+    if (!PREVIEW) initCookies();
     document.getElementById('themeToggle').addEventListener('click', () => Theme.toggle());
     document.getElementById('newsletterForm').addEventListener('submit', async e => {
         e.preventDefault();
@@ -408,6 +411,8 @@
        para o público (a equipe continua vendo, com uma nota). Decoração temática: só enfeite no CSS
        (html[data-decoration]), desligado no alto contraste e sem animação com movimento reduzido.
        Mensagem: só texto, escapado. Nada disso esconde conteúdo do banco: é só a tela. */
+    // Cordão decorativo: 64 peças de 50 px cobrem até 3200 px; o excesso fica escondido (overflow)
+    const garland = deco => '<div class="deco-garland" data-garland="' + esc(deco) + '" aria-hidden="true">' + '<i></i>'.repeat(64) + '</div>';
     const DECO_LABEL = { natal: 'Natal', 'ano-novo': 'Ano-novo', carnaval: 'Carnaval', pascoa: 'Páscoa', junina: 'Festa junina', independencia: 'Independência' };
     function appearance(st) {
         if (!st) return;
@@ -425,9 +430,15 @@
             }
         }
         if (st.decoration && DECO_LABEL[st.decoration]) {
+            // Cordão da data (lâmpadas no Natal, bandeirinhas na festa junina...) entre o ticker e o cabeçalho
+            // e acima do rodapé: fica no fluxo da página, então nunca cobre botão nem texto.
             html.dataset.decoration = st.decoration;
-            const top = document.getElementById('site-top');
-            if (top && !top.querySelector('.deco-strip')) top.insertAdjacentHTML('beforeend', '<div class="deco-strip" aria-hidden="true"></div>');
+            const top = document.getElementById('site-top'), bottom = document.getElementById('site-bottom');
+            if (top && !top.querySelector('.deco-garland')) {
+                const head = top.querySelector('.site-header');
+                if (head) head.insertAdjacentHTML('beforebegin', garland(st.decoration)); else top.insertAdjacentHTML('afterbegin', garland(st.decoration));
+            }
+            if (bottom && !bottom.querySelector('.deco-garland')) bottom.insertAdjacentHTML('afterbegin', garland(st.decoration));
         }
         if (st.banner) {
             const top = document.getElementById('site-top');
@@ -439,6 +450,7 @@
         }
     }
     JB.ui.appearance = appearance;   // prévia na aba Aparência
+    JB.ui.garland = garland;        // o mesmo cordão nas prévias da aba Aparência
 
     /* ---------- Sair da conta ----------
        Delegado e registrado na hora: o botão do menu é desenhado depois (JB.authReady) e um erro em
@@ -466,16 +478,16 @@
     /* ---------- Partes que dependem de dados ---------- */
     JB.authReady.then(() => {
         if (mfaGate()) return;
-        JB.Site.status().then(st => { lockdown(st); try { appearance(st); } catch (e) { console.error('Aparência do site', e); } }, () => { });
+        JB.Site.status().then(st => { lockdown(st); if (PREVIEW) return; try { appearance(st); } catch (e) { console.error('Aparência do site', e); } }, () => { });
         document.getElementById('userArea').innerHTML = userArea();
         accountNotice();
-        try { initNotifs(); } catch (e) { console.error('Sino de notificações', e); }
+        if (!PREVIEW) try { initNotifs(); } catch (e) { console.error('Sino de notificações', e); }
     });
     JB.ready.then(fillTicker);
 
     // Estatística de visitas do painel (só números por dia; visitante diferente só com consentimento).
     // Páginas da redação não contam.
-    if (!/^(admin|editor)/.test(page)) setTimeout(() => { try { JB.Visits.hit(); } catch (e) { } }, 1500);
+    if (!PREVIEW && !/^(admin|editor)/.test(page)) setTimeout(() => { try { JB.Visits.hit(); } catch (e) { } }, 1500);
 
     // Divisão (JB Educa): nome da divisão no cabeçalho e tema próprio (CSS: html[data-division]).
     // As páginas da divisão usam <body data-division="educa">; a matéria chama JB.ui.setDivision.
@@ -494,7 +506,7 @@
 
     /* ---------- PWA: instalar como app e ler offline o que já foi aberto (sw.js na raiz) ---------- */
     // Só em http(s) (file:// não aceita service worker) e só no site real (o modo local fica como está)
-    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && JB.mode === 'supabase') {
+    if (!PREVIEW && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol) && JB.mode === 'supabase') {
         window.addEventListener('load', () => { navigator.serviceWorker.register(R + 'sw.js').catch(e => console.warn('Service worker não registrado', e)); });
     }
 

@@ -1157,6 +1157,10 @@
         if (!safeImg(src)) src = FALLBACK_IMG[n.category] || '';
         return /^(https:|data:)/i.test(src) ? src : root() + src;
     };
+    // A matéria tem foto própria? A imagem de reserva da editoria (ilustração cat-*.svg ou foto genérica)
+    // não conta: a capa usa isso para decidir o tratamento (título sobre a foto ou manchete tipográfica)
+    // e onde vale pôr imagem grande.
+    const hasPhoto = n => { const src = String(n.image || ''); return safeImg(src) && !/assets\/img\/cat-[a-z]+\.svg$/.test(src); };
     function timeAgo(iso) {
         const m = Math.max(1, Math.round((Date.now() - new Date(iso)) / 60000));
         if (m < 60) return 'Há ' + m + ' min';
@@ -1615,7 +1619,7 @@
         CHART_TYPES, News, Authors, Versions, Auth, Members, Reports, Cookies, Views, Favs, History, Comments, Newsletter, Theme, A11y, Media, Drafts, Site,
         Tags, Badges, Follows, Notifications, Push, Visits, Ext,
         _internal: { setBadgeCatalog, lastDays, newVisitorToday, todaySP },
-        util: { isPublished, isScheduled, withDefaults, changeKind, wasUpdated, avatarHTML, readingTime, root, esc, imgSrc, safeImg, timeAgo, fmtDate, articleUrl, authorUrl, profileUrl, roleLabel, isStaffRole, sealHTML, officialSealHTML, badgeSpan, profileBadgesHTML, newsBadgesHTML, catLabel, catUrl, catTag, kindLabel, safeUrl, verdictBadge, liveBadge, badgesHTML, newsCard,
+        util: { hasPhoto, isPublished, isScheduled, withDefaults, changeKind, wasUpdated, avatarHTML, readingTime, root, esc, imgSrc, safeImg, timeAgo, fmtDate, articleUrl, authorUrl, profileUrl, roleLabel, isStaffRole, sealHTML, officialSealHTML, badgeSpan, profileBadgesHTML, newsBadgesHTML, catLabel, catUrl, catTag, kindLabel, safeUrl, verdictBadge, liveBadge, badgesHTML, newsCard,
             bylineNames, bylineHTML, creditNames, creditsHTML, sameName, tagsHTML, tagUrl, slugify, greeting, divisionOf, texToMathML, chartHTML, barChartHTML, chartItems, parseVideo, videoHTML, videoPageUrl, inlineHTML, blockOf, imgBlock, bodyHTML, plainText, loadingHTML, errorHTML, passwordIssues, ageFrom, paginate, pagerHTML, deviceLabel }
     };
 })();

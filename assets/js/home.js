@@ -52,7 +52,7 @@ JB.ready.then(function () {
     const catHead = c => '<div class="section-head cat-' + esc(c) + '"><h2 class="section-title">' + esc(CATEGORIES[c].label) + '</h2>' +
         '<a class="small fw-semibold" href="' + esc(util.catUrl(c)) + '">Ver mais →</a></div>';
     // Primeira matéria de cada editoria: com imagem e resumo
-    const feature = n => '<article class="mini-card mini-feature"><a class="mini-feature-media" href="' + esc(util.articleUrl(n)) + '" tabindex="-1" aria-hidden="true">' +
+    const feature = n => '<article class="mini-card mini-feature' + (util.hasPhoto(n) ? ' has-photo' : '') + '"><a class="mini-feature-media" href="' + esc(util.articleUrl(n)) + '" tabindex="-1" aria-hidden="true">' +
         '<img src="' + esc(util.imgSrc(n)) + '" alt="" loading="lazy"></a><div>' + util.badgesHTML(n) + util.catTag(n.category) +
         '<h3><a href="' + esc(util.articleUrl(n)) + '">' + esc(n.title) + '</a></h3>' + (n.subtitle ? '<p>' + esc(n.subtitle) + '</p>' : '') +
         '<span class="time">' + util.timeAgo(n.date) + '</span></div></article>';
@@ -63,11 +63,14 @@ JB.ready.then(function () {
     const lead = all.find(n => n.featured) || all.find(n => isNews(n) && n.kind !== 'aovivo') || all[0];
     if (lead) {
         take([lead]);
-        leadEl.innerHTML = util.badgesHTML(lead) + util.catTag(lead.category) +
-            '<h1><a href="' + esc(util.articleUrl(lead)) + '">' + esc(lead.title) + '</a></h1><p class="subtitle">' + esc(lead.subtitle) + '</p>' +
-            '<img class="lead-img" fetchpriority="high" src="' + esc(util.imgSrc(lead)) + '" alt="' + esc(lead.title) + '">' +
-            '<div class="meta-info">Por <a href="' + esc(util.authorUrl(lead.author)) + '"><strong>' + esc(lead.author) + '</strong></a> • ' + util.timeAgo(lead.date) + '</div>' + excerptHTML(lead, 'Continuar lendo →');
-        fitExcerpt(leadEl);
+        // Com foto: a foto ocupa a largura toda e o título fica sobre ela. Sem foto: manchete só tipográfica
+        // (a ilustração de editoria é genérica demais para abrir a capa).
+        const photo = util.hasPhoto(lead);
+        leadEl.className = 'lead-story cat-' + lead.category + (photo ? ' has-photo' : ' no-photo');
+        leadEl.innerHTML = (photo ? '<a class="lead-media" href="' + esc(util.articleUrl(lead)) + '" tabindex="-1" aria-hidden="true"><img class="lead-img" fetchpriority="high" src="' + esc(util.imgSrc(lead)) + '" alt=""></a>' : '') +
+            '<div class="lead-copy">' + util.badgesHTML(lead) + util.catTag(lead.category) +
+            '<h1><a href="' + esc(util.articleUrl(lead)) + '">' + esc(lead.title) + '</a></h1>' + (lead.subtitle ? '<p class="subtitle">' + esc(lead.subtitle) + '</p>' : '') +
+            '<div class="meta-info">Por <a href="' + esc(util.authorUrl(lead.author)) + '"><strong>' + esc(lead.author) + '</strong></a> • ' + util.timeAgo(lead.date) + (lead.body && lead.body.length ? ' • ' + util.readingTime(lead) + ' min de leitura' : '') + '</div></div>';
     } else {
         leadEl.innerHTML = '<p>Nenhuma notícia publicada no momento.</p>' + (JB.Auth.isStaff() ? '<p><a href="pages/admin.html">Cadastrar notícia no Painel Administrativo</a></p>' : '');
     }
@@ -92,8 +95,24 @@ JB.ready.then(function () {
         if (window.ResizeObserver) new ResizeObserver(fit).observe(box);
     }
 
-    /* 2. Últimas publicações (feed cronológico) */
-    $('latest-news').innerHTML = all.filter(n => n !== lead).slice(0, 5).map(mini).join('') || '<p class="text-muted small">Sem outras publicações.</p>';
+    /* 2. Chamadas: uma grande (de preferência com foto) e duas menores, logo abaixo da manchete */
+    const cand = fresh(all).filter(n => isReport(n) && n.kind !== 'aovivo').slice(0, 8);
+    const topMain = cand.find(util.hasPhoto) || cand[0];
+    const tops = topMain ? [topMain].concat(cand.filter(n => n !== topMain).slice(0, 2)) : [];
+    take(tops);
+    const topCard = (n, big) => '<article class="top-story' + (big ? ' top-main' : '') + ' cat-' + esc(n.category) + '">' +
+        '<a class="top-media" href="' + esc(util.articleUrl(n)) + '" tabindex="-1" aria-hidden="true"><img src="' + esc(util.imgSrc(n)) + '" alt="" loading="lazy" decoding="async"></a>' +
+        '<div class="top-copy">' + util.badgesHTML(n) + util.catTag(n.category) + (big ? '<h2>' : '<h3>') + '<a href="' + esc(util.articleUrl(n)) + '">' + esc(n.title) + '</a>' + (big ? '</h2>' : '</h3>') +
+        (big && n.subtitle ? '<p>' + esc(n.subtitle) + '</p>' : '') + '<span class="time">' + util.timeAgo(n.date) + '</span></div></article>';
+    $('front-tops').innerHTML = tops.length ? topCard(tops[0], true) + (tops.length > 1 ? '<div class="top-side">' + tops.slice(1).map(n => topCard(n)).join('') + '</div>' : '') : '';
+    $('front-tops').hidden = !tops.length;
+
+    /* 3. Últimas publicações: linha do tempo com o horário (o que já está na manchete e nas chamadas fica de fora) */
+    const hhmmBR = d => esc(new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }));
+    const isToday = d => new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) === new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    $('latest-news').innerHTML = all.filter(n => n !== lead && !tops.includes(n)).slice(0, 6).map(n =>
+        '<li class="cat-' + esc(n.category) + '"><time datetime="' + esc(n.date) + '">' + (isToday(n.date) ? hhmmBR(n.date) : esc(new Date(n.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))) + '</time>' +
+        '<div>' + util.catTag(n.category) + '<a href="' + esc(util.articleUrl(n)) + '">' + esc(n.title) + '</a></div></li>').join('') || '<li class="latest-empty text-muted small">Sem outras publicações.</li>';
 
     /* 3. Em andamento: coberturas ao vivo abertas */
     const live = all.filter(n => n.kind === 'aovivo' && n.live).slice(0, 3);
