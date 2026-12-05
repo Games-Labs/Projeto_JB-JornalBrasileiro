@@ -80,13 +80,17 @@ JB.authReady.then(function () {
         if (p.next.value !== p.confirm.value) return toast('pass-msg', 'A confirmação não confere com a nova senha.', 'danger');
         btn.disabled = true;
         const token = await passCaptcha.token();
-        const r = await JB.Auth.changePassword(p.current.value, p.next.value, token, p.mfa.value.trim());
+        const r = await JB.Auth.changePassword(p.current.value, p.next.value, token, p.mfa.value.trim(), p.nonce.value.trim());
         passCaptcha.reset();
         btn.disabled = false;
         // modo local devolve true/false; Supabase devolve { ok, error, mfa }
         const ok = r === true || !!(r && r.ok);
-        if (!ok) { if (r && r.mfa) document.querySelector('#pass-form [data-mfa-field]').hidden = false; return toast('pass-msg', (r && r.error) || 'Senha atual incorreta ou nova senha inválida.', 'danger'); }
-        e.target.reset(); pwRules.innerHTML = ''; toast('pass-msg', 'Senha alterada.');
+        if (!ok) {
+            if (r && r.mfa) document.querySelector('#pass-form [data-mfa-field]').hidden = false;
+            if (r && r.nonce) { document.querySelector('#pass-form [data-nonce-field]').hidden = false; p.nonce.focus(); }
+            return toast('pass-msg', (r && r.error) || 'Senha atual incorreta ou nova senha inválida.', 'danger');
+        }
+        e.target.reset(); pwRules.innerHTML = ''; document.querySelector('#pass-form [data-nonce-field]').hidden = true; toast('pass-msg', 'Senha alterada.');
     });
 
     document.getElementById('logout').addEventListener('click', async () => { await JB.Auth.logout(); location.replace('../index.html'); });

@@ -39,9 +39,13 @@ Fonte: `supabase/01_schema.sql` (espelha as migrações 04–11). Todas com RLS 
 |---|---|---|---|
 | `account_bans` | `id` | `user_id`, `user_label`, `reason` (3–500), `created_by(_name)`, `expires_at` (null = permanente), `revoked_at/_by_name`, `revoke_reason` | select só coordenação (`is_editor`); escrita só por `ban_account`/`unban_account` |
 | `ip_blocks` | `id` | `network` (cidr), `reason`, `source_user`, `expires_at` (1–90 dias), `revoked_*` | select só admin; escrita só por `block_network`/`unblock_network` |
-| `mfa_recoveries` | `id` | `user_id`, `status` (pendente/concluida/cancelada), `requested_at`, `available_at` (+24 h), `closed_at` | sem grants (só funções) |
+| `mfa_recoveries` | `id` | `user_id`, `status` (pendente/concluida/cancelada), `requested_at`, `available_at` (+24 h), `closed_at`; migração 17 (🔲): `needs_approval`, `approved_at`, `approved_by`, `approved_by_name` | sem grants (só funções) |
+| `mfa_recovery_codes` (migração 17, 🔲) | `id` identity | `user_id` (→ `auth.users`, cascade), `code_hash` (bcrypt), `created_at` | RLS sem grants; só funções ([[Recuperacao-MFA-por-Email]]) |
 | `captcha_passes` | `id` | `user_id`, `action` (comment/report), `created_at`, `used_at` (vale 5 min a partir de `created_at`, uma vez) | sem grants (só `captcha_grant`/gatilho) |
 | `rss_sources` | `id` | `url` (https, única), `title`, `site_url`, `status` (pendente/aprovada/revogada), `active` (só se aprovada), `created/approved_by_name`, `last_sync_at`, `last_error`, `item_count` | anon/authenticated: só `id,title,site_url,status,active` de fontes aprovadas+ativas (fora do lockdown); o resto por `rss_sources_admin` |
 | `rss_items` | `id` | `source_id`, `guid` (único por fonte), `title`, `link` (http/https), `summary` (≤600, texto), `author`, `published_at` | leitura pública das fontes aprovadas+ativas; escrita só por `rss_store` |
 
-`site_settings` ganhou `educa_visible`, `decoration`, `banner_message` (≤200, sem `<`/`>`), `decoration_starts`, `decoration_ends`, `appearance_changed_at`, `appearance_changed_by` ([[Aparencia-do-Site]]).
+`site_settings` ganhou `educa_visible`, `decoration`, `banner_message` (≤200, sem `<`/`>`), `decoration_starts`, `decoration_ends`, `appearance_changed_at`, `appearance_changed_by` ([[Aparencia-do-Site]]). Migração 14 (🔲 não aplicada): `banner_style` (`'' | verde | vermelho | azul | dourado | grafite`).
+
+## Migração 18 (🔲 não aplicada)
+`reports`: check `reports_anonymous_blank` (`not anonymous or (name = '' and email = '')`) e gatilho `reports_protect` ([[Denuncias]]).

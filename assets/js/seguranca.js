@@ -1,15 +1,16 @@
 /* Segurança da conta (seguranca.html): confirmar a idade (quem entrou pelo Google ou tinha conta
    antes da regra), digitar o código do app autenticador depois do login e ativar/remover a
    verificação em duas etapas (MFA, TOTP). Obrigatória para a equipe, opcional para leitores.
-   Também: dispositivos conectados (encerrar sessões) e recuperação sem o app autenticador pelo
-   e-mail, com espera de 24 h (migração 12).
+   Também: dispositivos conectados (encerrar sessões), códigos de recuperação de uso único
+   (migração 17) e recuperação sem o app autenticador pelo e-mail + senha, com espera de 24 h e,
+   para a equipe, aprovação de um administrador (migrações 12 e 17).
    Quem impõe as regras é o banco (my_role() e as funções da migração 12); aqui é só a interface. */
 JB.authReady.then(function () {
     'use strict';
     const { Auth, util } = JB;
     const { esc } = util;
     const $ = id => document.getElementById(id);
-    const next = (() => { const n = new URLSearchParams(location.search).get('next') || ''; return /^[\w-]+\.html$/.test(n) ? n : ''; })();
+    const next = (() => { const n = new URLSearchParams(location.search).get('next') || ''; return /^[\w-]+\.html(\?[\w=&%.~-]*)?$/.test(n) ? n : ''; })();   // mesma regra do auth.js: só páginas desta pasta
     $('sec-loading').hidden = true;
     if (!Auth.current()) { $('sec-guest').hidden = false; return; }
     $('sec-content').hidden = false;
@@ -45,6 +46,7 @@ JB.authReady.then(function () {
                 || '<li class="small text-muted">Nenhum app autenticador ativo.</li>';
             $('mfa-start').textContent = fs.length ? 'Adicionar outro aparelho' : 'Ativar com um app autenticador';
             $('mfa-start').hidden = !!enrolling;
+            if (fs.length && st === 'ok') paintCodes(); else $('codes-box').hidden = true;
         }
         $('sessions-box').hidden = st === 'challenge';
         if (!$('sessions-box').hidden) loadSessions();
@@ -83,6 +85,65 @@ JB.authReady.then(function () {
         advance('Verificação concluída.');
     });
     $('challenge-logout').addEventListener('click', async () => { await Auth.logout(); location.replace('../index.html'); });
+
+    /* Código de recuperação (na tela do código do app) */
+    $('usecode-open').addEventListener('click', e => {
+        const f = $('usecode-form'), open = f.hidden;
+        f.hidden = !open; e.target.setAttribute('aria-expanded', String(open));
+        if (open) $('usecode-code').focus();
+    });
+    $('usecode-form').addEventListener('submit', async e => {
+        e.preventDefault(); msg('');
+        const code = e.target.elements.code.value.trim();
+        if (!/^[a-z0-9]{5}-?[a-z0-9]{5}$/i.test(code)) return msg('Digite o código no formato xxxxx-xxxxx.', 'danger');
+        if (!confirm('Usar este código? O app autenticador será removido desta conta e os outros aparelhos serão desconectados.')) return;
+        const btn = e.target.querySelector('button[type=submit]'); busy(btn, true);
+        const r = await Auth.mfaUseCode(code);
+        busy(btn, false);
+        if (!r.ok) { e.target.elements.code.select(); return msg(r.error, 'danger'); }
+        e.target.reset(); e.target.hidden = true;
+        advance('Código aceito: o app autenticador foi removido e os outros aparelhos, desconectados. ' + (util.isStaffRole(Auth.current().role) ? 'Ative um app novo abaixo para voltar a usar o painel.' : 'Recomendamos ativar um app novo abaixo e gerar códigos novos.'));
+    });
+
+    /* Gerar códigos de recuperação (conta com app ativo, sessão com o código do app) */
+    async function paintCodes() {
+        const r = await Auth.mfaCodesStatus();
+        if (!r.ok) { $('codes-box').hidden = !!r.missing; if (!r.missing) $('codes-status').textContent = r.error; return; }
+        $('codes-box').hidden = false;
+        $('codes-status').textContent = r.left > 0
+            ? 'Você tem ' + r.left + (r.left === 1 ? ' código válido' : ' códigos válidos') + ' (gerados em ' + when(r.createdAt) + '). Gerar novos invalida os anteriores.'
+            : r.total > 0 ? 'Seus códigos não valem mais (o app autenticador foi trocado depois que eles foram gerados). Gere novos.'
+                : 'Você ainda não tem códigos. Gere e guarde: eles permitem entrar se você perder o celular, sem esperar 24 horas.';
+        $('codes-generate').textContent = r.total > 0 ? 'Gerar novos códigos' : 'Gerar códigos de recuperação';
+        $('codes-generate').dataset.had = r.left > 0 ? '1' : '';
+    }
+    let shownCodes = [];
+    const hideCodes = () => { shownCodes = []; $('codes-list').innerHTML = ''; $('codes-show').hidden = true; };
+    $('codes-generate').addEventListener('click', async e => {
+        if (e.target.dataset.had && !confirm('Gerar 10 códigos novos? Os códigos atuais deixam de valer.')) return;
+        msg(''); busy(e.target, true);
+        const r = await Auth.mfaCodesGenerate();
+        busy(e.target, false);
+        if (!r.ok) return msg(r.error, 'danger');
+        shownCodes = r.codes.slice();
+        $('codes-list').innerHTML = shownCodes.map(c => '<li><code>' + esc(c) + '</code></li>').join('');
+        $('codes-show').hidden = false;
+        $('codes-show').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        paintCodes();
+    });
+    const codesText = () => 'Jornal Brasileiro (JB) — códigos de recuperação da verificação em duas etapas\n' + (Auth.current().email || '') + '\nGerados em ' + new Date().toLocaleString('pt-BR') +
+        '\nCada código vale uma vez.\n\n' + shownCodes.join('\n') + '\n';
+    $('codes-copy').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(codesText()); msg('Códigos copiados. Cole num lugar seguro.'); }
+        catch (err) { msg('Não foi possível copiar: selecione os códigos e copie à mão.', 'warning'); }
+    });
+    $('codes-download').addEventListener('click', () => {
+        const url = URL.createObjectURL(new Blob([codesText()], { type: 'text/plain;charset=utf-8' }));
+        const a = document.createElement('a'); a.href = url; a.download = 'jb-codigos-de-recuperacao.txt';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    $('codes-done').addEventListener('click', hideCodes);
 
     /* Ativar */
     $('mfa-start').addEventListener('click', async e => {
@@ -189,23 +250,37 @@ JB.authReady.then(function () {
         box.hidden = false; box.innerHTML = util.loadingHTML('Conferindo o pedido…');
         const st = await Auth.mfaRecoveryStatus();
         if (st.error) { box.innerHTML = '<p class="small text-danger mb-0">' + esc(st.error) + '</p>'; return; }
+        const form = $('recovery-request-form');
         if (!st.status) {
-            box.innerHTML = '<p class="small">E-mail confirmado. Registre o pedido para começar a espera de 24 horas.</p><button type="button" class="btn btn-primary" id="recovery-request">Registrar o pedido de recuperação</button>';
+            box.innerHTML = '<p class="small mb-0">E-mail confirmado. Confirme a senha da conta para registrar o pedido e começar a espera de 24 horas.</p>';
+            $('recovery-username').value = Auth.current().email || '';
+            form.hidden = false; $('recovery-password').focus();
             return;
         }
-        const ready = Date.parse(st.availableAt) <= Date.now();
-        box.innerHTML = ready
-            ? '<p class="small">A espera terminou. Ao concluir, o app autenticador é removido desta conta e os outros aparelhos são desconectados.</p><button type="button" class="btn btn-danger" id="recovery-complete">Remover o app autenticador e entrar</button>'
-            : '<p class="small mb-0">Pedido registrado em ' + esc(when(st.requestedAt)) + '. Volte a partir de <strong>' + esc(when(st.availableAt)) + '</strong>, peça um código novo e conclua aqui.</p>';
+        form.hidden = true;
+        const ready = Date.parse(st.availableAt) <= Date.now(), waitingAdmin = st.needsApproval && !st.approvedAt;
+        box.innerHTML = ready && !waitingAdmin
+            ? '<p class="small">A espera terminou' + (st.needsApproval ? ' e um administrador aprovou o pedido' : '') + '. Ao concluir, o app autenticador é removido desta conta e os outros aparelhos são desconectados.</p><button type="button" class="btn btn-danger" id="recovery-complete">Remover o app autenticador e entrar</button>'
+            : '<p class="small mb-0">Pedido registrado em ' + esc(when(st.requestedAt)) + '. ' +
+                (waitingAdmin ? '<strong>Aguardando a aprovação de um administrador</strong> (ele vai confirmar com você por outro canal). ' : st.needsApproval ? 'Aprovado por um administrador. ' : '') +
+                (ready ? 'Volte depois da aprovação, peça um código novo e conclua aqui.' : 'Volte a partir de <strong>' + esc(when(st.availableAt)) + '</strong>, peça um código novo e conclua aqui.') + '</p>';
     }
+    $('recovery-request-form').addEventListener('submit', async e => {
+        e.preventDefault(); recMsg('');
+        const f = e.target, btn = f.querySelector('button[type=submit]');
+        if (!f.elements.password.value) return recMsg('Digite a senha da conta.', 'danger');
+        busy(btn, true);
+        const r = await Auth.mfaRecoveryRequest(f.elements.password.value);
+        busy(btn, false);
+        if (!r.ok) { if (r.password) f.elements.password.select(); return recMsg(r.error, 'danger'); }
+        f.reset(); f.hidden = true;
+        recMsg(r.needsApproval
+            ? 'Pedido registrado. Como você é da equipe, um administrador precisa aprovar; você e os administradores receberam um aviso.'
+            : 'Pedido registrado. Você recebeu um aviso nos seus aparelhos.', 'success');
+        recoveryStep(); paintPending();
+    });
     $('recovery-step').addEventListener('click', async e => {
-        const req = e.target.closest('#recovery-request'), done = e.target.closest('#recovery-complete');
-        if (req) {
-            busy(req, true);
-            const r = await Auth.mfaRecoveryRequest();
-            if (!r.ok) { busy(req, false); return recMsg(r.error, 'danger'); }
-            recMsg('Pedido registrado. Você recebeu um aviso nos seus aparelhos.', 'success'); recoveryStep(); paintPending();
-        }
+        const done = e.target.closest('#recovery-complete');
         if (done) {
             if (!confirm('Remover o app autenticador desta conta e desconectar os outros aparelhos?')) return;
             busy(done, true);
@@ -219,7 +294,8 @@ JB.authReady.then(function () {
     async function paintPending() {
         const st = await Auth.mfaRecoveryStatus();
         const pending = st && st.status === 'pendente';
-        const text = pending ? 'Há um pedido para remover o app autenticador desta conta (pode ser concluído a partir de ' + when(st.availableAt) + '). ' : '';
+        const text = pending ? 'Há um pedido para remover o app autenticador desta conta (pode ser concluído a partir de ' + when(st.availableAt) +
+            (st.needsApproval && !st.approvedAt ? ', se um administrador aprovar' : '') + '). ' : '';
         $('recovery-pending-challenge').hidden = !pending;
         if (pending) $('recovery-pending-challenge').textContent = text + 'Se não foi você, digite o código do app acima: isso cancela o pedido.';
         let ok = $('recovery-pending-ok');

@@ -838,7 +838,7 @@ JB.authReady.then(function () {
     const renderEditCredits = chipField({
         input: 'f-editcredit', button: 'editcredit-add', list: 'editcredit-chips', noun: 'edição', max: 10,
         get: () => formEditCredits.slice(), set: l => { formEditCredits = l; }, canon: v => canonName(v), meta: creditKind,
-        check: nameLimit
+        check: (v, list) => nameLimit(list, v)   // chipField chama check(valor, lista); nameLimit recebe (lista, valor)
     });
 
     /* ---------- Tags (criadas na hora) e selos da matéria ---------- */

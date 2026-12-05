@@ -26,7 +26,7 @@ Contrato de `<body>` e scripts: [[Contrato-de-Pagina-e-Scripts]]. Menu e rodapé
 | `tempo`, `cotacoes`, `futebol`, `hoje-na-historia` | idem | `services.js` | [[Servicos-Tempo-Cotacoes-Futebol]] |
 
 ## Conta e painel (`noindex`)
-`login`, `cadastro`, `recuperar-senha`, `redefinir-senha` (`auth.js`, `data-page="login"`); `perfil` (`perfil.js`); `perfil-publico?id=` (`perfil-publico.js`); `central` (`central.js`); `seguranca` (`seguranca.js`); `offline` (sem script); `admin.html` + 11 `admin-*.html` (`admin.js`; novas em 04/12/2026: `admin-usuarios`, `admin-aparencia`, `admin-rss`); `editor.html[?id=]` (`editor.js`).
+`login` (Entrar **e** Criar conta em abas, `?aba=cadastro`; desde 05/12/2026), `cadastro` (só redireciona para `login.html?aba=cadastro`, sem script), `recuperar-senha`, `redefinir-senha` (`auth.js`, `data-page="login"`); `perfil` (`perfil.js`); `perfil-publico?id=` (`perfil-publico.js`); `central` (`central.js`); `seguranca` (`seguranca.js`); `offline` (sem script); `admin.html` + 11 `admin-*.html` (`admin.js`; novas em 04/12/2026: `admin-usuarios`, `admin-aparencia`, `admin-rss`); `editor.html[?id=]` (`editor.js`).
 
 ## Navegação e redirecionamentos
 - O Cloudflare serve `.html` também sem extensão (canonical usa a forma curta; `functions/_lib/seo.js::canonicalUrl`).

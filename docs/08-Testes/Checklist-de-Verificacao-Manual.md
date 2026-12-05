@@ -30,7 +30,17 @@ Cadastro <16 recusado; Google sem data → confirmação de idade; MFA obrigató
 4. **Recuperação do MFA**: template Magic Link com `{{ .Token }}`; pedir o código, registrar o pedido, ver o aviso no sino; entrar com o app **cancela**; repetir e concluir depois de 24 h (o fator some e as outras sessões caem).
 5. **Banimento**: coordenador bane um leitor (sessões caem, login recusado); coordenador **não** consegue banir jornalista; admin bloqueia a rede de um leitor e confere que comentários dessa rede são recusados; desfazer tudo.
 6. **CAPTCHA**: com os segredos, comentar e denunciar passam; chamar o insert direto pela API sem passar por `/api/verify` é recusado ("captcha").
-7. **Aparência**: decoração com agenda futura não aparece; mensagem com `<` é recusada; JB Educa oculto some do menu para visitante e aparece com aviso para a equipe; "Restaurar o padrão".
+7. **Aparência**: decoração com agenda futura não aparece; mensagem com `<` é recusada; JB Educa oculto some do menu para visitante e aparece com aviso para a equipe; "Restaurar o padrão". Desde 05/12/2026: a prévia mostra a capa com o cordão (Computador/Celular, Claro/Escuro) — se aparecer escondida com aviso, a CSP publicada está sem `'self'` em `frame-src`; com Natal no ar, cordão acima do cabeçalho e do rodapé, parado com "Menos animação" e ausente no alto contraste.
 8. **RSS**: coordenação cadastra (pendente), admin aprova, ativa, sincroniza (itens na capa com link para a origem); revogar apaga os itens.
 9. **Paginação**: 1920 px e 320 px nas listas; `?p=` fora do intervalo vai para a última página.
+10. **Capa (05/12/2026)**: manchete com foto e texto sobre ela no computador, empilhada no celular; sem rolagem horizontal em 320/390/1500/1920 px; vídeo de uma matéria tocando (`youtube-nocookie`); Turnstile completando o desafio no login.
 
+
+## Depois das migrações 16–18 e do PKCE (contas de teste no site publicado)
+1. **Professor**: no painel não aparecem rascunhos/agendadas do jornal nem "Audiência e visitas"; ele cria/edita material do Educa normalmente; com o lockdown ligado vê o Educa e o aviso próprio.
+2. **Códigos de recuperação**: ativar o app, gerar, guardar; sair, entrar com a senha, "Usar um código de recuperação" → app removido, aviso no sino; o mesmo código não serve de novo; gerar de novo invalida os antigos.
+3. **Recuperação por e-mail**: com códigos válidos é recusada; sem códigos pede a senha; jornalista fica "aguardando aprovação"; admin aprova em Contas e banimentos; conclui depois de 24 h.
+4. **Denúncia anônima**: enviar com anexo; no painel aparece em "Anônimas", "Por volta de…", `anexo-1.…`; no Storage o arquivo está sem dono.
+5. **PKCE**: cadastro novo → link de confirmação no mesmo navegador entra direto; em outro navegador mostra "E-mail confirmado"; recuperação de senha pelo link no mesmo navegador abre o formulário; Google entra; o código numérico da recuperação continua funcionando em outro aparelho.
+6. **Troca de senha** com "Secure password change" ligado: continua sem pedir código (a senha atual abre sessão nova).
+7. **supabase-js 2.120.0**: o link de e-mail volta com `&sb_flow_id=` e precisa abrir normalmente (Redirect URLs com `/**`); sair e entrar de novo; sessão continua ao recarregar e em outra aba; sair em uma aba tira a outra da área logada; upload de imagem no editor e anexo em denúncia; abrir anexo no painel (link de 15 min). Se o login quebrar, volte à 2.45.4 ([[Supabase-JS-Versao]]).

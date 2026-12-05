@@ -16,5 +16,5 @@ tags: [banco, storage]
 
 ## Limitações conhecidas
 - Imagem de meio de texto removida na edição permanece no bucket (versões antigas podem usá-la).
-- Anexo enviado de uma denúncia que depois falhou fica órfão em `report-files`; o Storage registra `owner_id` (mesmo em denúncia "anônima") visível à coordenação.
+- Anexo enviado de uma denúncia que depois falhou fica órfão em `report-files`. O Storage registra `owner_id`; com a migração 18 (🔲 não aplicada) o gatilho `reports_protect` **apaga o dono** (`owner`/`owner_id` nulos) dos anexos de denúncia anônima no momento do insert e só aceita anexos enviados pela própria conta. Links temporários do painel: **15 minutos** (antes 1 hora).
 - Políticas de Storage ficam em `storage.objects`; nomes: `news-images: equipe lista/envia/editor ou dono troca/apaga`, `report-files: conta envia/editor le/editor apaga`.

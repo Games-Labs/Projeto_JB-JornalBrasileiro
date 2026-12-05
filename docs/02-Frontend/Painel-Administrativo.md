@@ -18,7 +18,7 @@ Arquivos: `pages/admin.html` + `admin-{materias,autores,selos-tags,audiencia,com
 | equipe | `initTeam` | editor | Cargos e selos de perfil ([[Equipe-e-Cargos]]) |
 | seguranca | `initSecurity` | editor | Visão geral, MFA da equipe, lockdown, auditoria, CAPTCHA no servidor, moderação ([[Lockdown-e-Auditoria]]) |
 | usuarios | `initUsers` | editor (bloqueio de rede: admin) | Contas paginadas no servidor, detalhe, banir/retirar, bloqueio de rede ([[Moderacao-de-Contas]]) |
-| aparencia | `initAppearance` | editor vê, admin salva | JB Educa visível, decoração, mensagem, agenda, prévia ([[Aparencia-do-Site]]) |
+| aparencia | `initAppearance` | editor vê, admin salva | JB Educa visível, cartões de tema com o cordão real, períodos sugeridos, mensagem com contador, agenda, aviso de não salvo e prévia da capa real em iframe (computador/celular, claro/escuro) ([[Aparencia-do-Site]]) |
 | rss | `initRss` | editor (aprovar: admin) | Fontes RSS: cadastrar, aprovar, ativar, sincronizar, remover ([[Integracoes-RSS]]) |
 
 \* "editor" = coordenador/admin (`Auth.isEditor()`); jornalista/professor abrindo essas páginas veem aviso (`EDITOR_ONLY`).

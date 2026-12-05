@@ -38,7 +38,7 @@ Ver [[Storage-Buckets]].
 ## Pontos de atenção
 - `grant insert, update, delete on public.news to authenticated` é de **tabela inteira**; a restrição de colunas sensíveis (`created_by`, `updated_at`, `editors`) é feita por triggers, não por grant. ✅ funciona, mas depende dos triggers ([[Funcoes-e-Triggers]]).
 - `anon` pode ler `news.created_by` e `editors` (UUIDs da equipe) porque o `select` em `news` é de tabela inteira. Risco baixo, registrado em [[Vulnerabilidades-e-Riscos]].
-- `professor` entra em `is_staff()`: lê **todas** as matérias (inclusive rascunhos de outras divisões) pela política de leitura da equipe. 🟡 confirmar se é intencional.
+- `professor` entra em `is_staff()`. Até a migração 16 ele lia **todas** as matérias (inclusive rascunhos de outras divisões); com a 16 (🔲 não aplicada) a leitura dele fica no Educa (ver abaixo).
 - `newsletter: assinar` e `comments`/`reports` têm só *throttle* (limite por janela), sem CAPTCHA.
 - Teste de RLS descrito no README (transações revertidas) **não está no repositório**: [[Situacao-dos-Testes]].
 
@@ -48,3 +48,18 @@ Ver [[Storage-Buckets]].
 - `rss_sources`: grant de select **só nas colunas** `id, title, site_url, status, active` para anon/authenticated, política de leitura só para aprovadas+ativas (e fora do lockdown, salvo equipe); a `url` e os metadados só por `rss_sources_admin()` (coordenação). `rss_items`: leitura das fontes aprovadas+ativas; sem escrita direta.
 - CAPTCHA: gatilho BEFORE INSERT em `comments`/`reports` (não é política; recusa com "captcha" quando exigido).
 - Conferido em produção com a chave anon: `admin_users` → 401/42501; `rss_sources?select=url` → 42501; `rss_items` e `site_status` → 200.
+
+## Migração 16 (🔲 não aplicada; ensaiada em 05/12/2026)
+`is_newsroom()` = `my_role() in (admin, coordenador, jornalista)`; `is_staff()` não muda.
+- `news` select: `(publicada e data <= agora) or is_newsroom() or (my_role() = 'professor' and division = 'educa')`; a restritiva de lockdown usa o mesmo par (redação ou professor no Educa).
+- `news_versions`: editor; ou equipe nas próprias/colaboradas **e** (redação ou matéria do Educa).
+- `site_visits`: só `is_newsroom()` ([[Visitas-e-Audiencia]]).
+- Restritivas de lockdown trocadas para `is_newsroom()`: `comments`, `favorites`, `follows`, `newsletter`, `profiles` (update), `reports`, `news_views`; leitura de `rss_items`/`rss_sources`; `report_upload_ok()`.
+- Ficam com `is_staff()` de propósito: autores, `staff_profiles`, `public_profile`, tags e o envio de imagens (o editor do professor precisa deles, inclusive no lockdown).
+- Escrita do professor já era só `division = 'educa'` (sem mudança).
+
+## Migração 17 (🔲 não aplicada)
+`mfa_recovery_codes`: RLS ligado e **nenhum grant** (nem leitura); só funções `security definer` ([[Recuperacao-MFA-por-Email]]). `mfa_codes_left(uuid)` sem execução para `anon`/`authenticated`. As RPCs novas (`mfa_codes_status`, `mfa_codes_generate`, `mfa_recovery_use_code`, `mfa_recovery_request(text)`, `mfa_recovery_decide`) só para `authenticated`.
+
+## Migração 18 (🔲 não aplicada)
+`reports`: check `reports_anonymous_blank` e gatilho `reports_protect` antes do insert (anexo tem de ser objeto de `report-files` com `owner_id` = a própria conta; anônima zera nome/e-mail, renomeia anexos, hora cheia, tira o dono no Storage) ([[Denuncias]]).

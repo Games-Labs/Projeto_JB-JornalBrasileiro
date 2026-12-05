@@ -286,7 +286,7 @@ JB.ready.then(function () {
     });
     if (!me) {
         gate.innerHTML = '<p class="mb-2">Para comentar, entre na sua conta. É de graça e leva um minuto.</p>' +
-            '<a class="btn btn-primary btn-sm" href="login.html?next=' + here + '">Entrar</a> <a class="btn btn-outline-dark btn-sm" href="cadastro.html">Criar conta</a>';
+            '<a class="btn btn-primary btn-sm" href="login.html?next=' + here + '">Entrar</a> <a class="btn btn-outline-dark btn-sm" href="login.html?aba=cadastro&amp;next=' + here + '">Criar conta</a>';
         gate.hidden = false;
     } else if (!Auth.accountOk()) {   // conta ainda não liberada (idade ou verificação em duas etapas)
         gate.innerHTML = '<p class="mb-2">Para comentar, conclua a verificação da sua conta.</p><a class="btn btn-primary btn-sm" href="seguranca.html?next=' + here + '">Continuar</a>';

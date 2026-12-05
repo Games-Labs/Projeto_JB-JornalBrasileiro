@@ -70,8 +70,30 @@
         return fetch(input, Object.assign({}, init, { signal: ctrl.signal })).finally(() => clearTimeout(t));
     }
 
+    // Fluxo PKCE (links de e-mail e Google): o retorno traz só ?code=, trocado pela sessão com o
+    // "code verifier" que o supabase-js guardou neste navegador; tokens nunca passam pela URL.
+    // Lido ANTES de criar o cliente, porque a troca apaga o verifier. O verifier de um link de
+    // recuperação termina em "/recovery" (supabase-js 2.120; na 2.45.4 era "/PASSWORD_RECOVERY" e o
+    // evento vinha como SIGNED_IN): é assim que recoveryState() reconhece a sessão de recuperação
+    // mesmo sem o evento PASSWORD_RECOVERY. Desde a 2.11x cada pedido tem o seu verifier
+    // ("…-flow-<id>-code-verifier", com ?sb_flow_id=<id> no link) e o último fica também na chave antiga.
+    // Link aberto em outro navegador/aparelho: não há verifier, a troca não acontece (o e-mail do
+    // cadastro já foi confirmado pelo Supabase ao abrir o link; a recuperação usa o código numérico).
+    const AUTH_KEY = (() => { try { return 'sb-' + new URL(cfg.SUPABASE_URL).hostname.split('.')[0] + '-auth-token'; } catch (e) { return ''; } })();
+    const PKCE_KEY = AUTH_KEY && AUTH_KEY + '-code-verifier';
+    const pkceReturn = (() => {
+        const q = new URLSearchParams(location.search);
+        if (!q.get('code')) return null;
+        const flow = q.get('sb_flow_id');
+        let v = ''; try { v = (flow && localStorage.getItem(AUTH_KEY + '-flow-' + flow + '-code-verifier')) || localStorage.getItem(PKCE_KEY) || ''; } catch (e) { }
+        return { verifier: !!v, recovery: /\/(PASSWORD_RECOVERY|recovery)"?$/.test(v) };
+    })();
+    // Apaga os verifiers guardados (chave antiga e as de cada pedido): links de e-mail já enviados
+    // deixam de abrir sessão neste navegador.
+    const clearPkce = () => { try { Object.keys(localStorage).filter(k => k === PKCE_KEY || (k.startsWith(AUTH_KEY + '-flow') && k.endsWith('code-verifier'))).forEach(k => localStorage.removeItem(k)); } catch (e) { } };
+    const codeInUrl = () => new URLSearchParams(location.search).has('code');
     const sb = window.supabase && window.supabase.createClient
-        ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { global: { fetch: fetchWithTimeout } })
+        ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { flowType: 'pkce' }, global: { fetch: fetchWithTimeout } })
         : null;
 
     // Marca de "sessão de recuperação" (só nesta aba). Não guarda senha nem token: o token
@@ -206,11 +228,13 @@
     const authReady = session.then(s => Promise.all([loadMe(s && s.user), refreshAal()]));
     // Estado público do site: lockdown (migração 10) e aparência (migração 12: JB Educa visível,
     // decoração e mensagem, só dentro da agenda). Sem as migrações, o site fica aberto e sem decoração.
-    const SITE_DEFAULT = { lockdown: false, message: '', since: null, educa: true, decoration: '', banner: '' };
+    const SITE_DEFAULT = { lockdown: false, message: '', since: null, educa: true, decoration: '', banner: '', bannerStyle: '' };
+    // Cor da mensagem no topo (migração 14): paleta fixa; sem a migração vem vazia = cor padrão
+    const toneOf = v => JB.BANNER_STYLES.includes(String(v || '')) ? String(v || '') : '';
     const siteReady = sb ? sb.rpc('site_status').then(r => {
         if (r.error) { if (r.error.code !== 'PGRST202') console.warn(r.error); return Object.assign({}, SITE_DEFAULT); }
         const d = r.data || {};
-        return { lockdown: !!d.lockdown, message: String(d.message || ''), since: d.since || null, educa: d.educa !== false, decoration: String(d.decoration || ''), banner: String(d.banner || '') };
+        return { lockdown: !!d.lockdown, message: String(d.message || ''), since: d.since || null, educa: d.educa !== false, decoration: String(d.decoration || ''), banner: String(d.banner || ''), bannerStyle: toneOf(d.banner_style) };
     }, e => { console.error(e); return Object.assign({}, SITE_DEFAULT); }) : Promise.resolve(Object.assign({}, SITE_DEFAULT));
     const dataReady = Promise.all([
         get(() => compat('news', () => sb.from('news').select(newsCols()).order('date', { ascending: false })), [], true).then(rows => { C.news = rows.map(JB.util.withDefaults); }),
@@ -445,11 +469,11 @@
             return { path, name: String(name || 'anexo').slice(0, 200), size: blob.size, type: blob.type };
         },
         newFolder: () => uuid(),
-        // { path: link temporário (1 h) } dos anexos, para o painel
+        // { path: link temporário (15 min) } dos anexos, para o painel
         async fileUrls(list) {
             const paths = (list || []).map(a => a && a.path).filter(Boolean);
             if (!paths.length || !sb) return {};
-            const { data, error } = await sb.storage.from(REPORT_BUCKET).createSignedUrls(paths, 3600);
+            const { data, error } = await sb.storage.from(REPORT_BUCKET).createSignedUrls(paths, 900);
             if (error) { console.error(error); return null; }
             const o = {};
             (data || []).forEach(d => { if (d.signedUrl) o[d.path] = d.signedUrl; });
@@ -613,10 +637,17 @@
         },
         // Login com o Google: só aparece se o provedor estiver ligado no Supabase (Authentication >
         // Sign In / Providers > Google). Volta para login.html, que termina o fluxo.
+        // A resposta fica guardada (jb_auth_info, só "o Google está ligado no servidor?", nada pessoal) para o
+        // botão aparecer na hora na próxima visita; a conferência sempre roda e corrige se mudou.
         googleAvailable() {
             if (!googleCheck) googleCheck = fetchWithTimeout(cfg.SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/settings', { headers: { apikey: cfg.SUPABASE_ANON_KEY } })
-                .then(r => r.ok ? r.json() : null).then(s => !!(s && s.external && s.external.google)).catch(() => false);
+                .then(r => { if (!r.ok) throw new Error('settings ' + r.status); return r.json(); })
+                .then(s => { const on = !!(s && s.external && s.external.google); try { localStorage.setItem(JB.KEYS.authInfo, JSON.stringify({ google: on, t: Date.now() })); } catch (e) { } return on; })
+                .catch(() => Auth.googleCached() === true);   // sem resposta: fica como na última visita
             return googleCheck;
+        },
+        googleCached() {
+            try { const c = JSON.parse(localStorage.getItem(JB.KEYS.authInfo) || 'null'); return c && Date.now() - c.t < 30 * 864e5 ? !!c.google : null; } catch (e) { return null; }
         },
         async loginWithGoogle(next) {
             if (!sb) return { ok: false, error: 'Sem conexão com o servidor.' };
@@ -693,7 +724,8 @@
                 const r = await sb.auth.signOut().catch(e => ({ error: e }));
                 if (r && r.error) {
                     console.warn('Saída sem resposta do servidor: a sessão foi apagada só neste navegador.', r.error);
-                    try { const k = sb.auth.storageKey; [k, k + '-code-verifier', k + '-user'].forEach(x => localStorage.removeItem(x)); } catch (e) { }
+                    try { const k = sb.auth.storageKey; [k, k + '-user'].forEach(x => localStorage.removeItem(x)); } catch (e) { }
+                    clearPkce();
                 }
             }
             ss.del();
@@ -724,7 +756,10 @@
         },
         // Confere a senha atual (novo login, com CAPTCHA). Quem tem MFA digita o código de novo,
         // porque o Supabase só troca a senha de uma conta com MFA numa sessão aal2.
-        async changePassword(current, next, captchaToken, mfaCode) {
+        // "Secure password change" ligado no Supabase e sessão com mais de 24 h: o servidor pede um
+        // código (nonce) enviado ao e-mail (reauthenticate). Como a senha atual abre uma sessão nova
+        // logo antes, isso quase nunca acontece; fica como rede de segurança.
+        async changePassword(current, next, captchaToken, mfaCode, nonce) {
             if (!C.me || !sb) return { ok: false, error: 'Entre na sua conta.' };
             const hadMfa = Auth.hasMfa();
             if (hadMfa && !/^\d{6}$/.test(String(mfaCode || '').replace(/\s+/g, ''))) return { ok: false, mfa: true, error: 'Digite o código do app autenticador.' };
@@ -732,8 +767,17 @@
             if (check.error) return { ok: false, error: /invalid login/i.test(check.error.message || '') ? 'Senha atual incorreta.' : authError(check.error) };
             await refreshAal();
             if (hadMfa) { const v = await Auth.mfaVerify(mfaCode); if (!v.ok) return { ok: false, mfa: true, error: v.error }; }
-            const { error } = await sb.auth.updateUser({ password: next });
-            if (error) return { ok: false, error: authError(error) };
+            const code = String(nonce || '').replace(/\s+/g, '');
+            const { error } = await sb.auth.updateUser(code ? { password: next, nonce: code } : { password: next });
+            if (error) {
+                if (error.code === 'reauthentication_needed' || /reauthenticat/i.test(error.message || '')) {
+                    const re = await sb.auth.reauthenticate().catch(e => ({ error: e }));
+                    if (re && re.error) return { ok: false, error: authError(re.error) };
+                    return { ok: false, nonce: true, error: 'Por segurança, enviamos um código para o seu e-mail. Digite-o no campo “Código do e-mail” e salve de novo.' };
+                }
+                if (code && (error.code === 'reauthentication_not_valid' || /nonce/i.test(error.message || ''))) return { ok: false, nonce: true, error: 'Código do e-mail inválido ou expirado. Confira o e-mail mais recente.' };
+                return { ok: false, error: authError(error) };
+            }
             Auth.logEvent('password.changed');
             return { ok: true };
         },
@@ -769,6 +813,7 @@
                 const { data, error } = await sb.auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: 'recovery' });
                 if (!error && data && data.session) {
                     recoveryUser = data.session.user.id; ss.set(recoveryUser);   // além do evento, para não depender da ordem
+                    clearPkce();       // o link do mesmo e-mail não serve mais
                     await refreshAal();
                     return { ok: true };
                 }
@@ -778,15 +823,25 @@
                 return { ok: false, invalid: true, error: 'Código inválido ou expirado. Confira o e-mail e o código mais recente, ou peça um novo.' };
             } catch (e) { console.error(e); return { ok: false, error: 'Falha de conexão. Verifique sua internet e tente novamente.' }; }
         },
-        // 'ready' (pode redefinir) | 'expired' (link vencido) | 'invalid' (sem sessão de recuperação)
+        // 'ready' (pode redefinir) | 'expired' (link vencido) | 'device' (link aberto em outro
+        // navegador, fluxo PKCE) | 'invalid' (sem sessão de recuperação)
         async recoveryState() {
             if (!sb) return 'invalid';
             await authReady;
             await new Promise(r => setTimeout(r, 0));   // o supabase-js avisa PASSWORD_RECOVERY num setTimeout
             const { data } = await sb.auth.getSession();
             const user = data && data.session && data.session.user;
+            // PKCE: o ?code= sumiu da URL = a troca deu certo, e o verifier era de recuperação
+            if (user && pkceReturn && pkceReturn.recovery && !codeInUrl()) { recoveryUser = user.id; ss.set(user.id); }
             if (user && (recoveryUser === user.id || ss.get() === user.id)) return 'ready';
+            if (pkceReturn && codeInUrl()) return pkceReturn.verifier ? 'expired' : 'device';
             return urlAuth.error ? 'expired' : 'invalid';   // ex.: error_code=otp_expired no retorno do e-mail
+        },
+        // Volta de um link de e-mail (confirmação do cadastro) que não abriu sessão: 'device' (aberto
+        // em outro navegador; o e-mail já foi confirmado), 'failed' (link vencido/usado) ou ''.
+        emailLinkState() {
+            if (!pkceReturn || !codeInUrl() || C.me) return '';
+            return pkceReturn.verifier ? 'failed' : 'device';
         },
         // Conta com MFA: o Supabase só grava a senha nova depois do código do app (sessão aal2).
         async updatePassword(next, mfaCode) {
@@ -1060,7 +1115,7 @@
             sb.rpc('hit_site', { p_new: fresh }).then(r => { if (r.error && !missing(r.error)) console.warn(r.error); }, () => { });
         },
         async load(days) {
-            if (!Auth.isStaff() || !sb) { C.visits = []; return true; }
+            if (!Auth.isNewsroom() || !sb) { C.visits = []; return true; }   // professor: não (migração 16)
             const since = new Date(Date.parse(JB._internal.todaySP() + 'T12:00:00') - ((days || 30) - 1) * 86400000).toISOString().slice(0, 10);
             const r = await sb.from('site_visits').select('day,views,visitors').gte('day', since).order('day');
             if (r.error) { if (!missing(r.error)) console.error(r.error); C.visits = []; return missing(r.error); }
@@ -1107,9 +1162,19 @@
             const r = await call('site_appearance');
             if (!r.ok) return r;
             const d = r.data || {};
-            return { ok: true, educa: d.educa !== false, decoration: d.decoration || '', banner: d.banner || '', starts: d.starts || null, ends: d.ends || null, changedAt: d.changed_at || null, changedBy: d.changed_by || '' };
+            return { ok: true, educa: d.educa !== false, decoration: d.decoration || '', banner: d.banner || '', bannerStyle: toneOf(d.banner_style), styleReady: 'banner_style' in d,
+                starts: d.starts || null, ends: d.ends || null, changedAt: d.changed_at || null, changedBy: d.changed_by || '' };
         },
-        setAppearance: ({ educa, decoration, banner, starts, ends }) => call('set_site_appearance', { p_educa: educa !== false, p_decoration: decoration || '', p_banner: String(banner || '').slice(0, 200), p_starts: starts || null, p_ends: ends || null }, 'Não foi possível salvar a aparência agora.')
+        async setAppearance({ educa, decoration, banner, starts, ends, bannerStyle }) {
+            const fail = 'Não foi possível salvar a aparência agora.';
+            const args = { p_educa: educa !== false, p_decoration: decoration || '', p_banner: String(banner || '').slice(0, 200), p_starts: starts || null, p_ends: ends || null, p_banner_style: toneOf(bannerStyle) };
+            const r = await call('set_site_appearance', args, fail);
+            if (r.ok || !r.missing) return r;
+            // Banco sem a migração 14 (a função ainda não tem p_banner_style): salva o resto se a cor for a padrão
+            if (args.p_banner_style) return { ok: false, error: 'Para escolher a cor da mensagem, o banco precisa da migração supabase/14_cor_mensagem_topo.sql. Volte para “Padrão do tema” ou aplique a migração.' };
+            delete args.p_banner_style;
+            return call('set_site_appearance', args, fail);
+        }
     };
 
     /* ---------- Migração 12: contas, moderação, aparência e RSS ---------- */
@@ -1168,17 +1233,43 @@
                 return { ok: false, error: 'Código inválido ou expirado. Confira o e-mail e o código mais recente, ou peça um novo.' };
             } catch (e) { console.error(e); return { ok: false, error: 'Falha de conexão. Verifique sua internet e tente novamente.' }; }
         },
-        // { status: 'pendente', requestedAt, availableAt } | {} (sem pedido) | { error }
+        // { status: 'pendente', requestedAt, availableAt, needsApproval, approvedAt } | {} (sem pedido) | { error }
         async mfaRecoveryStatus() {
             const r = await call('mfa_recovery_status');
             if (!r.ok) return { error: r.error, missing: r.missing };
             const d = r.data || {};
-            return d.status ? { status: d.status, requestedAt: d.requested_at, availableAt: d.available_at } : {};
+            return d.status ? toRecovery(d) : {};
         },
-        async mfaRecoveryRequest() {
-            const r = await call('mfa_recovery_request', {}, 'Não foi possível registrar o pedido agora.');
+        // Migração 17: o pedido exige a senha da conta (além do código do e-mail) e é recusado se
+        // ainda há códigos de recuperação válidos. Equipe: precisa da aprovação de um administrador.
+        async mfaRecoveryRequest(password) {
+            let r = await call('mfa_recovery_request', { p_password: String(password || '') }, 'Não foi possível registrar o pedido agora.');
+            if (!r.ok && r.missing) r = await call('mfa_recovery_request', {}, 'Não foi possível registrar o pedido agora.');   // banco sem a migração 17
             if (!r.ok) return r;
-            return { ok: true, status: r.data.status, requestedAt: r.data.requested_at, availableAt: r.data.available_at };
+            if (r.data && r.data.error === 'senha') return { ok: false, password: true, error: 'Senha incorreta. Depois de 5 erros em uma hora, os pedidos ficam bloqueados.' };
+            return Object.assign({ ok: true }, toRecovery(r.data || {}));
+        },
+        // Códigos de recuperação (migração 17): 10 códigos de uso único; o banco guarda só o hash.
+        async mfaCodesStatus() {
+            const r = await call('mfa_codes_status');
+            if (!r.ok) return r;
+            const d = r.data || {};
+            return { ok: true, left: Number(d.left) || 0, total: Number(d.total) || 0, createdAt: d.created_at || null };
+        },
+        async mfaCodesGenerate() {
+            const r = await call('mfa_codes_generate', {}, 'Não foi possível gerar os códigos agora.');
+            return r.ok ? { ok: true, codes: r.data || [] } : r;
+        },
+        // Na tela do código do app: um código de recuperação remove o app autenticador na hora
+        async mfaUseCode(code) {
+            const r = await call('mfa_recovery_use_code', { p_code: String(code || '').slice(0, 40) }, 'Não foi possível conferir o código agora.');
+            if (!r.ok) return r;
+            const d = r.data || {};
+            if (d.locked) return { ok: false, locked: true, error: 'Muitas tentativas erradas. Espere uma hora antes de tentar outro código.' };
+            if (!d.ok) return { ok: false, error: 'Código de recuperação inválido ou já usado.' + (d.left > 0 ? ' Restam ' + d.left + (d.left === 1 ? ' tentativa' : ' tentativas') + ' nesta hora.' : '') };
+            await sb.auth.refreshSession().catch(() => { });
+            await Promise.all([loadMe(C.me && { id: C.me.id, email: C.me.email }), refreshAal()]);
+            return { ok: true };
         },
         async mfaRecoveryCancel() { const r = await call('mfa_recovery_cancel'); return r.ok ? { ok: true, cancelled: !!r.data } : r; },
         async mfaRecoveryComplete() {
@@ -1190,6 +1281,7 @@
         }
     });
 
+    const toRecovery = d => ({ status: d.status, requestedAt: d.requested_at, availableAt: d.available_at, needsApproval: !!d.needs_approval, approvedAt: d.approved_at || null });
     // Contas e banimentos (painel). O banco decide quem pode moderar quem (can_moderate).
     const toAccount = u => ({ id: u.id, name: u.name, email: u.email || '', role: u.role, created: u.created_at, lastSignIn: u.last_sign_in_at || null, ageOk: !!u.age_ok, mfa: !!u.mfa,
         badges: u.badges || [], sessions: u.sessions || 0, ban: u.ban_id ? { id: u.ban_id, until: u.ban_until || null, reason: u.ban_reason || '' } : null });
@@ -1205,6 +1297,8 @@
         unban: (banId, reason) => call('unban_account', { p_ban: banId, p_reason: String(reason || '').slice(0, 500) }, 'Não foi possível retirar o banimento agora.'),
         blockNetwork: ({ reason, days, user, network }) => call('block_network', { p_reason: String(reason || '').slice(0, 500), p_days: days || 7, p_user: user || null, p_network: network || null }, 'Não foi possível bloquear a rede agora.'),
         unblock: (id, reason) => call('unblock_network', { p_id: id, p_reason: String(reason || '').slice(0, 500) }),
+        // Recuperação de MFA da equipe (migração 17): só administrador aprova ou recusa
+        decideRecovery: (id, approve) => call('mfa_recovery_decide', { p_id: id, p_approve: !!approve }, 'Não foi possível registrar a decisão agora.'),
         // Bloqueios de rede (só administradores leem; o RLS devolve vazio para os demais)
         async blocks() {
             if (!sb) return null;

@@ -14,6 +14,9 @@
     <!-- Fontes hospedadas no próprio site (Source Serif 4 e Inter, licença OFL): sem pedidos ao Google -->
     <link rel="preload" href="../assets/fonts/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <!-- Verificação anti-robô (Cloudflare Turnstile): conexão e script pedidos já no começo, para o widget aparecer antes -->
+    <link rel="preconnect" href="https://challenges.cloudflare.com">
+    <link rel="preload" href="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" as="script">
     <link rel="stylesheet" href="../assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="../assets/css/style.css">
     <link rel="stylesheet" href="../assets/css/motion.css">
@@ -22,21 +25,43 @@
 <body data-root="../" data-page="login">
     <div id="site-top"></div>
     <main class="container main-layout">
-        <div class="auth-card">
-            <h1 class="h3 mb-3">Entrar</h1>
+        <div class="auth-card auth-switch" id="auth-card" data-mode="login">
+            <h1 class="h3 mb-3" id="auth-title">Entrar</h1>
+            <div class="auth-tabs" role="tablist" aria-label="Entrar ou criar conta">
+                <button type="button" class="auth-tab" role="tab" id="tab-login" aria-controls="panel-login" aria-selected="true" data-auth-tab="login">Entrar</button>
+                <button type="button" class="auth-tab" role="tab" id="tab-register" aria-controls="panel-register" aria-selected="false" tabindex="-1" data-auth-tab="register">Criar conta</button>
+                <span class="auth-tabs-ink" aria-hidden="true"></span>
+            </div>
             <div class="alert alert-danger" id="form-error" role="alert" hidden></div>
             <div class="google-box" id="google-box" hidden>
-                <button type="button" class="btn btn-google w-100" id="google-login"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-5 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Entrar com o Google</button>
+                <button type="button" class="btn btn-google w-100" id="google-login"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-5 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continuar com o Google</button>
                 <div class="auth-divider"><span>ou</span></div>
             </div>
-            <form id="login-form" method="post">
-                <div class="mb-3"><label class="form-label" for="email">E-mail</label><input type="email" class="form-control" id="email" name="email" autocomplete="username" required></div>
-                <div class="mb-1"><label class="form-label" for="password">Senha</label><input type="password" class="form-control" id="password" name="password" autocomplete="current-password" required></div>
-                <p class="text-end small mb-3"><a href="recuperar-senha.html">Esqueci minha senha</a></p>
-                <div class="jb-captcha mb-3" data-captcha data-action="login" hidden></div>
-                <button class="btn btn-primary w-100" type="submit">Entrar</button>
-            </form>
-            <p class="mt-3 mb-1 text-center">Não tem conta? <a href="cadastro.html">Cadastre-se</a></p>
+            <div class="auth-panels" id="auth-panels">
+                <section class="auth-panel" role="tabpanel" id="panel-login" aria-labelledby="tab-login" tabindex="-1">
+                    <form id="login-form" method="post">
+                        <div class="mb-3"><label class="form-label" for="login-email">E-mail</label><input type="email" class="form-control" id="login-email" name="email" autocomplete="username" required></div>
+                        <div class="mb-1"><label class="form-label" for="login-password">Senha</label><input type="password" class="form-control" id="login-password" name="password" autocomplete="current-password" required></div>
+                        <p class="text-end small mb-3"><a href="recuperar-senha.html">Esqueci minha senha</a></p>
+                        <div class="jb-captcha mb-3" data-captcha data-action="login" hidden></div>
+                        <button class="btn btn-primary w-100" type="submit">Entrar</button>
+                    </form>
+                    <p class="mt-3 mb-0 text-center small">Não tem conta? <a href="login.html?aba=cadastro" data-auth-go="register">Crie a sua</a></p>
+                </section>
+                <section class="auth-panel" role="tabpanel" id="panel-register" aria-labelledby="tab-register" tabindex="-1" hidden>
+                    <form id="register-form" method="post">
+                        <div class="mb-3"><label class="form-label" for="reg-name">Nome completo</label><input type="text" class="form-control" id="reg-name" name="name" autocomplete="name" maxlength="120" required></div>
+                        <div class="mb-3"><label class="form-label" for="reg-email">E-mail</label><input type="email" class="form-control" id="reg-email" name="email" autocomplete="username" required></div>
+                        <div class="mb-3"><label class="form-label" for="reg-birth">Data de nascimento</label><input type="date" class="form-control" id="reg-birth" name="birth" min="1900-01-01" required aria-describedby="reg-birth-help"><div class="form-text" id="reg-birth-help">O JB aceita cadastros a partir de 16 anos. A data só é conferida: não fica guardada na sua conta.</div></div>
+                        <div class="mb-3"><label class="form-label" for="reg-password">Senha</label><input type="password" class="form-control" id="reg-password" name="password" autocomplete="new-password" minlength="8" required aria-describedby="reg-pw-help"><div class="form-text" id="reg-pw-help">Mínimo de 8 caracteres, com letra minúscula, maiúscula, número e símbolo.</div><ul class="pw-rules" data-pw-rules="password" aria-live="polite"></ul></div>
+                        <div class="mb-3"><label class="form-label" for="reg-confirm">Confirmar senha</label><input type="password" class="form-control" id="reg-confirm" name="confirm" autocomplete="new-password" required></div>
+                        <div class="jb-captcha mb-3" data-captcha data-action="signup" hidden></div>
+                        <button class="btn btn-primary w-100" type="submit">Cadastrar</button>
+                    </form>
+                    <p class="mt-3 mb-0 text-center small">Já tem conta? <a href="login.html" data-auth-go="login">Entrar</a></p>
+                    <p class="small text-center text-muted mt-2 mb-0">Sua conta é criada no sistema de autenticação do portal (Supabase Auth); a senha nunca é guardada no navegador.</p>
+                </section>
+            </div>
         </div>
     </main>
     <div id="site-bottom"></div>

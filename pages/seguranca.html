@@ -55,17 +55,23 @@
                             <button class="btn btn-link" type="button" id="challenge-logout">Sair desta conta</button>
                         </form>
                         <div class="alert alert-warning small mt-3 mb-0" id="recovery-pending-challenge" role="status" hidden></div>
-                        <p class="small text-muted mt-3 mb-0">Perdeu o aparelho? <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="recovery-open" aria-expanded="false" aria-controls="recovery">Recuperar o acesso pelo e-mail</button></p>
+                        <p class="small text-muted mt-3 mb-0">Perdeu o aparelho? <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="usecode-open" aria-expanded="false" aria-controls="usecode-form">Usar um código de recuperação</button> ou <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="recovery-open" aria-expanded="false" aria-controls="recovery">recuperar pelo e-mail</button></p>
+                        <form id="usecode-form" class="mt-3" method="post" novalidate hidden>
+                            <div class="mb-3"><label class="form-label" for="usecode-code">Código de recuperação</label><input type="text" class="form-control code-input" id="usecode-code" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="xxxxx-xxxxx" required aria-describedby="usecode-help">
+                                <div class="form-text" id="usecode-help">Um dos 10 códigos que você guardou ao ativar a verificação. Cada código vale uma vez: ele remove o app autenticador desta conta e desconecta os outros aparelhos.</div></div>
+                            <button class="btn btn-primary" type="submit">Usar o código</button>
+                        </form>
                     </section>
 
                     <section class="panel-box mb-4 recovery-box" id="recovery" aria-labelledby="recovery-title" hidden>
                         <h2 class="h5" id="recovery-title">Recuperar o acesso sem o app autenticador</h2>
                         <ol class="small ps-3">
                             <li>Enviamos um código para o e-mail da conta (<strong id="recovery-email"></strong>) e você digita aqui.</li>
-                            <li>O pedido fica em espera por <strong>24 horas</strong>. Você recebe um aviso em todos os aparelhos: se não foi você, basta entrar com o código do app para cancelar.</li>
+                            <li>Você confirma a <strong>senha da conta</strong> e o pedido fica em espera por <strong>24 horas</strong>. Você recebe um aviso em todos os aparelhos: se não foi você, basta entrar com o código do app para cancelar.</li>
                             <li>Depois das 24 horas, volte aqui, peça um código novo e conclua: o app autenticador é removido e os outros aparelhos são desconectados.</li>
                         </ol>
-                        <p class="small">Na equipe da redação o painel fica bloqueado até você ativar um app novo, e os administradores são avisados.</p>
+                        <p class="small">Tem códigos de recuperação guardados? Use um deles (é na hora): com códigos válidos, o pedido pelo e-mail não é aceito. Contas que entram só pelo Google precisam de um código de recuperação ou da administração.</p>
+                        <p class="small">Na equipe da redação, um <strong>administrador precisa aprovar</strong> o pedido (ele vai confirmar com você por outro canal), e o painel fica bloqueado até você ativar um app novo.</p>
                         <div class="alert small" id="recovery-msg" role="status" hidden></div>
                         <form id="recovery-send" method="post" novalidate>
                             <div class="jb-captcha mb-3" data-captcha data-action="recovery" hidden></div>
@@ -76,6 +82,11 @@
                             <button class="btn btn-primary" type="submit">Confirmar código</button>
                         </form>
                         <div id="recovery-step" class="mt-3" hidden></div>
+                        <form id="recovery-request-form" class="mt-3" method="post" novalidate hidden>
+                            <input type="email" name="username" id="recovery-username" autocomplete="username" hidden>
+                            <div class="mb-3"><label class="form-label" for="recovery-password">Senha da conta</label><input type="password" class="form-control" id="recovery-password" name="password" autocomplete="current-password" required></div>
+                            <button class="btn btn-primary" type="submit">Registrar o pedido de recuperação</button>
+                        </form>
                     </section>
 
                     <section class="panel-box mb-4" id="mfa-box" aria-labelledby="mfa-title" hidden>
@@ -83,6 +94,20 @@
                         <p class="small" id="mfa-intro"></p>
                         <ul class="admin-list" id="mfa-factors"></ul>
                         <button class="btn btn-primary" type="button" id="mfa-start">Ativar com um app autenticador</button>
+                        <div id="codes-box" class="recovery-codes-box mt-4" hidden>
+                            <h3 class="h6">Códigos de recuperação</h3>
+                            <p class="small" id="codes-status" aria-live="polite"></p>
+                            <button class="btn btn-sm btn-outline-primary" type="button" id="codes-generate">Gerar códigos de recuperação</button>
+                            <div id="codes-show" class="mt-3" hidden>
+                                <div class="alert alert-warning small" role="status">Guarde estes códigos agora, num lugar seguro (papel, gerenciador de senhas). Eles <strong>não aparecem de novo</strong>. Cada um vale uma vez e serve para entrar se você perder o celular.</div>
+                                <ol class="recovery-codes" id="codes-list"></ol>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button class="btn btn-sm btn-outline-primary" type="button" id="codes-copy">Copiar</button>
+                                    <button class="btn btn-sm btn-outline-primary" type="button" id="codes-download">Baixar arquivo .txt</button>
+                                    <button class="btn btn-sm btn-dark" type="button" id="codes-done">Já guardei</button>
+                                </div>
+                            </div>
+                        </div>
                         <div id="mfa-enroll" class="mt-3" hidden>
                             <ol class="small ps-3">
                                 <li>Instale um app autenticador no celular (Google Authenticator, Microsoft Authenticator, Authy…).</li>
@@ -117,6 +142,7 @@
                             <li>Tentativas seguidas com senha errada são bloqueadas por um tempo.</li>
                             <li>A equipe da redação (jornalistas, coordenadores e administradores) só usa o painel com a verificação em duas etapas.</li>
                             <li>Para leitores ela é opcional, mas recomendada: mesmo quem descobrir sua senha não entra sem o seu celular.</li>
+                            <li>Os códigos de recuperação ficam guardados só como hash: nem a redação consegue lê-los. Usar um deles, gerar novos ou pedir a recuperação pelo e-mail gera um aviso para você.</li>
                         </ul>
                     </div>
                 </aside>

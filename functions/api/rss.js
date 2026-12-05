@@ -13,6 +13,9 @@
 const DEFAULT_SUPABASE_URL = 'https://cjzinwnyzcsxtwmgbcpo.supabase.co';
 const DEFAULT_SUPABASE_KEY = 'sb_publishable_-FcYDCNnccpWU5FWIFiKkA_6Da70Hbn';
 const MAX_BYTES = 1.5 * 1024 * 1024, TIMEOUT_MS = 8000, MAX_REDIRECTS = 3, MAX_ITEMS = 30;
+// Prazo total da busca (todos os redirecionamentos + download do corpo): um servidor que mande o feed
+// aos poucos não segura a Function além disso
+const TOTAL_MS = 15000;
 
 const json = (body, status) => new Response(JSON.stringify(body), {
     status: status || 200,
@@ -44,37 +47,45 @@ export function allowedUrl(raw) {
 export async function fetchFeed(raw) {
     let url = allowedUrl(raw);
     if (!url) throw new Error('endereço não permitido');
+    const deadline = Date.now() + TOTAL_MS;
+    const slow = new Error('o feed demorou demais para responder');
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-        const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-        let r;
+        const left = deadline - Date.now();
+        if (left <= 0) throw slow;
+        // O limite vale até o corpo terminar de chegar (antes, parava de contar ao receber os cabeçalhos)
+        const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), Math.min(TIMEOUT_MS, left));
         try {
-            r = await fetch(url.href, { redirect: 'manual', signal: ctrl.signal, headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8', 'User-Agent': 'JB-RSS/1.0 (+portal academico)' } });
+            let r;
+            try {
+                r = await fetch(url.href, { redirect: 'manual', signal: ctrl.signal, headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8', 'User-Agent': 'JB-RSS/1.0 (+portal academico)' } });
+            } catch (e) { throw ctrl.signal.aborted ? slow : e; }
+            if (r.status >= 300 && r.status < 400) {
+                const next = r.headers.get('Location');
+                url = next ? allowedUrl(new URL(next, url).href) : null;
+                if (!url) throw new Error('redirecionamento não permitido');
+                continue;
+            }
+            if (!r.ok) throw new Error('o servidor do feed respondeu ' + r.status);
+            const len = Number(r.headers.get('Content-Length') || 0);
+            if (len > MAX_BYTES) throw new Error('feed grande demais');
+            const reader = r.body.getReader(), parts = [];
+            let size = 0;
+            for (;;) {
+                let chunk;
+                try { chunk = await reader.read(); } catch (e) { throw ctrl.signal.aborted ? slow : e; }
+                if (chunk.done) break;
+                size += chunk.value.length;
+                if (size > MAX_BYTES) { try { reader.cancel(); } catch (e) { } throw new Error('feed grande demais'); }
+                parts.push(chunk.value);
+            }
+            const buf = new Uint8Array(size);
+            let o = 0; parts.forEach(p => { buf.set(p, o); o += p.length; });
+            const head = new TextDecoder('latin1').decode(buf.slice(0, 200));
+            const enc = (/encoding=["']([\w-]+)["']/i.exec(head) || [])[1] || 'utf-8';
+            let text;
+            try { text = new TextDecoder(enc.toLowerCase()).decode(buf); } catch (e) { text = new TextDecoder('utf-8').decode(buf); }
+            return { text, url: url.href };
         } finally { clearTimeout(t); }
-        if (r.status >= 300 && r.status < 400) {
-            const next = r.headers.get('Location');
-            url = next ? allowedUrl(new URL(next, url).href) : null;
-            if (!url) throw new Error('redirecionamento não permitido');
-            continue;
-        }
-        if (!r.ok) throw new Error('o servidor do feed respondeu ' + r.status);
-        const len = Number(r.headers.get('Content-Length') || 0);
-        if (len > MAX_BYTES) throw new Error('feed grande demais');
-        const reader = r.body.getReader(), parts = [];
-        let size = 0;
-        for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            size += value.length;
-            if (size > MAX_BYTES) { try { reader.cancel(); } catch (e) { } throw new Error('feed grande demais'); }
-            parts.push(value);
-        }
-        const buf = new Uint8Array(size);
-        let o = 0; parts.forEach(p => { buf.set(p, o); o += p.length; });
-        const head = new TextDecoder('latin1').decode(buf.slice(0, 200));
-        const enc = (/encoding=["']([\w-]+)["']/i.exec(head) || [])[1] || 'utf-8';
-        let text;
-        try { text = new TextDecoder(enc.toLowerCase()).decode(buf); } catch (e) { text = new TextDecoder('utf-8').decode(buf); }
-        return { text, url: url.href };
     }
     throw new Error('redirecionamentos demais');
 }

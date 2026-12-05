@@ -234,9 +234,9 @@
                 '<div class="svc-foot">' + more + '<p class="svc-updated">As demais moedas estão indisponíveis agora. Fonte: ' + ptaxSrc(ptax) + '</p></div>';
             return;
         }
-        const pick = ['USD', 'EUR', 'BTC'].map(c => rows.find(r => r.code === c)).filter(Boolean);
+        const pick = ['USD', 'EUR', 'BTC', 'DOGE'].map(c => rows.find(r => r.code === c)).filter(Boolean);
         const at = rateAt(rows), since = rateSrc(res).since;
-        box.innerHTML = '<ul class="rates-mini">' + pick.map(r => '<li><span class="rate-name">' + esc(CURRENCY[r.code][0]) + '</span><strong>' + esc(brl(r.bid)) + '</strong>' + change(r, r.src === 'mb' ? '' : since) + '</li>').join('') + '</ul>' +
+        box.innerHTML = '<ul class="rates-mini">' + pick.map(r => '<li><span class="rate-name">' + esc(CURRENCY[r.code][0]) + '<small class="rate-sym">' + esc(r.code) + '</small></span><strong>' + esc(brl(r.bid)) + '</strong>' + change(r, r.src === 'mb' ? '' : since) + '</li>').join('') + '</ul>' +
             '<div class="svc-foot">' + more + updated({ at: at || res.at, stale: res.stale }, esc(rateSrc(res).name)) +
             (ptax ? '<p class="svc-updated">Dólar oficial (PTAX, ' + esc(ptax.label) + '): ' + esc(brl4(ptax.sell)) + ' na venda.</p>' : '') + '</div>';
     }
@@ -306,24 +306,42 @@
     // Fases de mata-mata vêm como códigos (125, 150, 200); rodadas normais, como o número
     const ROUNDS = { 125: 'Quartas de final', 150: 'Semifinal', 200: 'Final' };
     const roundLabel = r => { const n = Number(r); return !n ? '' : ROUNDS[n] || (n < 100 ? 'Rodada ' + n : ''); };
-    function matchHTML(e) {
+    function matchHTML(e, league) {
         const played = e.intHomeScore !== null && e.intHomeScore !== undefined && e.intHomeScore !== '';
         const st = STATUS_PT[e.strStatus] || (played ? 'Encerrado' : '');
-        return '<li class="match"><div class="match-meta"><span>' + when(e) + '</span>' + (roundLabel(e.intRound) ? '<span>' + esc(roundLabel(e.intRound)) + '</span>' : '') + (st ? '<span class="match-status">' + esc(st) + '</span>' : '') + '</div>' +
+        return '<li class="match"><div class="match-meta">' + (league ? '<span class="match-league">' + esc(league) + '</span>' : '') + '<span>' + when(e) + '</span>' + (roundLabel(e.intRound) ? '<span>' + esc(roundLabel(e.intRound)) + '</span>' : '') + (st ? '<span class="match-status">' + esc(st) + '</span>' : '') + '</div>' +
             '<div class="match-teams"><span class="match-team">' + badgeImg(e.strHomeTeamBadge, e.strHomeTeam) + '<span>' + esc(e.strHomeTeam) + '</span></span>' +
             '<span class="match-score" aria-label="' + (played ? 'Placar: ' + esc(e.intHomeScore) + ' a ' + esc(e.intAwayScore) : 'Ainda não jogado') + '">' + (played ? '<strong>' + esc(e.intHomeScore) + '</strong><span aria-hidden="true">×</span><strong>' + esc(e.intAwayScore) + '</strong>' : '<span aria-hidden="true">×</span>') + '</span>' +
             '<span class="match-team is-away"><span>' + esc(e.strAwayTeam) + '</span>' + badgeImg(e.strAwayTeamBadge, e.strAwayTeam) + '</span></div>' +
             (e.strVenue ? '<div class="match-venue">' + esc(e.strVenue) + '</div>' : '') + '</li>';
     }
+    /* Card da capa: próximos jogos e últimos resultados das competições acompanhadas (Série A, Série B,
+       Copa do Brasil, Libertadores, Sul-Americana). A chave pública da TheSportsDB devolve poucos jogos
+       por competição: junta todas, sem repetir partida (idEvent), e diz de qual competição é cada jogo.
+       Só mostra o que a API devolveu (nada inventado); competição que falhou fica de fora. */
+    const WIDGET_MAX = 3;   // mais que isso deixa o card bem mais alto que os vizinhos da faixa de serviços
     async function footballWidget(box) {
         if (!box) return;
         box.innerHTML = util.loadingHTML('Carregando jogos…');
-        const [past, next] = await Promise.all([Ext.get('football', { league: '4351', when: 'past' }), Ext.get('football', { league: '4351', when: 'next' })]);
+        const ids = Object.keys(LEAGUES);
+        const res = await Promise.all(ids.map(league => Promise.all([Ext.get('football', { league, when: 'next' }), Ext.get('football', { league, when: 'past' })])));
         const ev = r => (r && r.data && Array.isArray(r.data.events) ? r.data.events : []);
-        const list = ev(next).slice(0, 2).concat(ev(past).slice(0, 2));
-        if (!past && !next) { box.innerHTML = failBox('os jogos'); return; }
-        box.innerHTML = (list.length ? '<ul class="match-list match-list-mini">' + list.map(matchHTML).join('') + '</ul>' : '<p class="small text-muted">Sem jogos da Série A no momento.</p>') +
-            '<div class="svc-foot"><a href="' + R + 'pages/futebol.html">Tabela, resultados e outras competições</a>' + updated(past || next, 'TheSportsDB') + '</div>';
+        const ok = res.flat().filter(Boolean);
+        if (!ok.length) { box.innerHTML = failBox('os jogos'); return; }
+        const seen = new Set(), next = [], past = [];
+        res.forEach(([n, p], i) => {
+            const add = (list, e) => { const k = String(e.idEvent || [e.dateEvent, e.strHomeTeam, e.strAwayTeam].join('|')); if (!seen.has(k) && kickoff(e)) { seen.add(k); list.push({ e, league: LEAGUES[ids[i]].short }); } };
+            ev(n).forEach(e => add(next, e)); ev(p).forEach(e => add(past, e));
+        });
+        // Jogo marcado que já tem placar (a lista de "próximos" demora a virar) conta como resultado
+        const played = e => e.intHomeScore !== null && e.intHomeScore !== undefined && e.intHomeScore !== '';
+        const upcoming = next.filter(x => !played(x.e)).sort((a, b) => kickoff(a.e) - kickoff(b.e));
+        const results = past.concat(next.filter(x => played(x.e))).sort((a, b) => kickoff(b.e) - kickoff(a.e));
+        const nUp = Math.min(upcoming.length, results.length ? 1 : WIDGET_MAX);
+        const block = (one, many, list) => list.length ? '<h4 class="match-group">' + (list.length > 1 ? many : one) + '</h4><ul class="match-list match-list-mini">' + list.map(x => matchHTML(x.e, x.league)).join('') + '</ul>' : '';
+        const html = block('Próximo jogo', 'Próximos jogos', upcoming.slice(0, nUp)) + block('Último resultado', 'Últimos resultados', results.slice(0, WIDGET_MAX - nUp));
+        box.innerHTML = (html || '<p class="small text-muted">Sem jogos recentes das competições acompanhadas.</p>') +
+            '<div class="svc-foot"><a href="' + R + 'pages/futebol.html">Tabela, resultados e outras competições</a>' + updated(ok[0], 'TheSportsDB') + '</div>';
     }
 
     function initFutebol() {

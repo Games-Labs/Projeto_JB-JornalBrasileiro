@@ -58,7 +58,7 @@
         if (!me || !JB.Auth.accountOk()) {
             gate.innerHTML = !me
                 ? '<h2 class="h5">Entre para enviar</h2><p>Para evitar abuso, as denúncias e pautas são enviadas por uma conta do portal. Você ainda pode enviar de forma anônima: seu nome e e-mail não vão para a redação.</p>' +
-                  '<a class="btn btn-primary" href="login.html?next=' + here + '">Entrar</a> <a class="btn btn-outline-dark" href="cadastro.html">Criar conta</a>'
+                  '<a class="btn btn-primary" href="login.html?next=' + here + '">Entrar</a> <a class="btn btn-outline-dark" href="login.html?aba=cadastro&amp;next=' + here + '">Criar conta</a>'
                 : '<h2 class="h5">Falta um passo</h2><p>Conclua a verificação da sua conta para enviar denúncias.</p><a class="btn btn-primary" href="seguranca.html?next=' + here + '">Continuar</a>';
             gate.hidden = false; form.hidden = true;
             return;

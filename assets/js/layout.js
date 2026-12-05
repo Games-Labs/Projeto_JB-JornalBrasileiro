@@ -380,7 +380,9 @@
             const box = document.createElement('div');
             box.className = 'alert alert-danger lockdown-staff-note d-flex flex-wrap align-items-center justify-content-between gap-2';
             box.setAttribute('role', 'status');
-            box.innerHTML = '<span><strong>Modo lockdown ligado:</strong> o site está fechado para o público; só a equipe vê o conteúdo.</span>' +
+            // Professor (migração 16): no lockdown o banco só entrega a ele os materiais do JB Educa
+            box.innerHTML = (Auth.isNewsroom() ? '<span><strong>Modo lockdown ligado:</strong> o site está fechado para o público; só a equipe vê o conteúdo.</span>'
+                : '<span><strong>Modo lockdown ligado:</strong> o site está fechado para o público. Você continua com os materiais do JB Educa; o restante do jornal fica fechado até a redação reabrir.</span>') +
                 (Auth.isEditor() ? '<a class="btn btn-sm btn-dark" href="' + R + 'pages/admin-seguranca.html">Gerenciar</a>' : '');
             main.prepend(box);
             return;
@@ -430,20 +432,21 @@
             }
         }
         if (st.decoration && DECO_LABEL[st.decoration]) {
-            // Cordão da data (lâmpadas no Natal, bandeirinhas na festa junina...) entre o ticker e o cabeçalho
-            // e acima do rodapé: fica no fluxo da página, então nunca cobre botão nem texto.
+            // Cordão da data (lâmpadas no Natal, bandeirinhas na festa junina...) logo abaixo do cabeçalho (e da
+            // mensagem no topo, se houver), pendurado sobre o começo da página, e acima do rodapé. Fica no fluxo
+            // da página (não é fixo nem sobreposto), então nunca cobre botão nem texto.
             html.dataset.decoration = st.decoration;
             const top = document.getElementById('site-top'), bottom = document.getElementById('site-bottom');
-            if (top && !top.querySelector('.deco-garland')) {
-                const head = top.querySelector('.site-header');
-                if (head) head.insertAdjacentHTML('beforebegin', garland(st.decoration)); else top.insertAdjacentHTML('afterbegin', garland(st.decoration));
-            }
+            if (top && !top.querySelector('.deco-garland')) top.insertAdjacentHTML('beforeend', garland(st.decoration));
             if (bottom && !bottom.querySelector('.deco-garland')) bottom.insertAdjacentHTML('afterbegin', garland(st.decoration));
         }
         if (st.banner) {
             const top = document.getElementById('site-top');
             if (top && !document.getElementById('site-banner')) {
-                top.insertAdjacentHTML('beforeend', '<div class="site-banner" id="site-banner" role="note"><div class="container-fluid px-3 px-xxl-4">' +
+                const deco = top.querySelector(':scope > .deco-garland');   // a mensagem fica entre o cabeçalho e o cordão
+                // Cor escolhida no painel: só um nome da paleta fixa (o CSS define fundo e texto com contraste)
+                const tone = JB.BANNER_STYLES && JB.BANNER_STYLES.includes(st.bannerStyle) && st.bannerStyle ? ' data-tone="' + esc(st.bannerStyle) + '"' : '';
+                (deco || top).insertAdjacentHTML(deco ? 'beforebegin' : 'beforeend', '<div class="site-banner" id="site-banner" role="note"' + tone + '><div class="container-fluid px-3 px-xxl-4">' +
                     (st.decoration && DECO_LABEL[st.decoration] ? '<span class="site-banner-tag">' + esc(DECO_LABEL[st.decoration]) + '</span>' : '') +
                     '<span>' + esc(st.banner) + '</span></div></div>');
             }

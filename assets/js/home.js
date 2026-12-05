@@ -56,8 +56,10 @@ JB.ready.then(function () {
         '<img src="' + esc(util.imgSrc(n)) + '" alt="" loading="lazy"></a><div>' + util.badgesHTML(n) + util.catTag(n.category) +
         '<h3><a href="' + esc(util.articleUrl(n)) + '">' + esc(n.title) + '</a></h3>' + (n.subtitle ? '<p>' + esc(n.subtitle) + '</p>' : '') +
         '<span class="time">' + util.timeAgo(n.date) + '</span></div></article>';
+    // O resumo (linha fina) das chamadas menores nasce escondido: balancePair() mostra só onde há espaço
     const mini = n => '<article class="mini-card">' + util.badgesHTML(n) + util.catTag(n.category) +
-        '<h3><a href="' + esc(util.articleUrl(n)) + '">' + esc(n.title) + '</a></h3><span class="time">' + util.timeAgo(n.date) + '</span></article>';
+        '<h3><a href="' + esc(util.articleUrl(n)) + '">' + esc(n.title) + '</a></h3>' + (n.subtitle ? '<p class="mini-sub" hidden>' + esc(n.subtitle) + '</p>' : '') +
+        '<span class="time">' + util.timeAgo(n.date) + '</span></article>';
 
     /* 1. Manchete: a marcada pelo editor ou a notícia mais recente */
     const lead = all.find(n => n.featured) || all.find(n => isNews(n) && n.kind !== 'aovivo') || all[0];
@@ -76,20 +78,23 @@ JB.ready.then(function () {
     }
 
     /* Prévia do texto (manchete e editorial): ocupa a altura que sobra no bloco, ao lado de uma coluna
-       mais alta (no mínimo 2 linhas), e termina em "…" quando o texto não cabe. */
-    function excerptHTML(n, more) {
+       mais alta (no mínimo 2 linhas), e termina em "…" quando o texto não cabe.
+       fill = só preenche sobra: sem espaço para 2 linhas, o texto some (a caixa não força altura). */
+    function excerptHTML(n, more, fill) {
         const sub = (n.subtitle || '').trim();
         const text = (n.body || []).map(util.plainText).map(t => t.replace(/^[PR]:\s*/, '').trim())
             .filter(t => t && t !== sub).join(' ').slice(0, 2000);
-        return text ? '<div class="fit-excerpt"><p>' + esc(text) + '</p></div>' + (more ? '<a class="excerpt-more" href="' + esc(util.articleUrl(n)) + '">' + more + '</a>' : '') : '';
+        return text ? '<div class="fit-excerpt' + (fill ? ' is-fill' : '') + '"><p>' + esc(text) + '</p></div>' + (more ? '<a class="excerpt-more" href="' + esc(util.articleUrl(n)) + '">' + more + '</a>' : '') : '';
     }
     function fitExcerpt(root) {
         const box = root.querySelector('.fit-excerpt');
         if (!box) return;
-        const p = box.firstElementChild;
+        const p = box.firstElementChild, fill = box.classList.contains('is-fill');
         const fit = () => {
-            const lh = parseFloat(getComputedStyle(p).lineHeight) || 24;
-            p.style.webkitLineClamp = p.style.lineClamp = String(Math.max(2, Math.floor((box.clientHeight + 1) / lh)));
+            const cs = getComputedStyle(p), lh = parseFloat(cs.lineHeight) || 24;
+            const lines = Math.floor((box.clientHeight - (parseFloat(cs.marginBottom) || 0) + 1) / lh);
+            if (fill) p.hidden = lines < 2;
+            p.style.webkitLineClamp = p.style.lineClamp = String(Math.max(2, lines));
         };
         fit();
         if (window.ResizeObserver) new ResizeObserver(fit).observe(box);
@@ -100,12 +105,14 @@ JB.ready.then(function () {
     const topMain = cand.find(util.hasPhoto) || cand[0];
     const tops = topMain ? [topMain].concat(cand.filter(n => n !== topMain).slice(0, 2)) : [];
     take(tops);
+    // A grande estica até a altura das duas menores; o começo do texto ocupa o espaço que sobrar embaixo
     const topCard = (n, big) => '<article class="top-story' + (big ? ' top-main' : '') + ' cat-' + esc(n.category) + '">' +
         '<a class="top-media" href="' + esc(util.articleUrl(n)) + '" tabindex="-1" aria-hidden="true"><img src="' + esc(util.imgSrc(n)) + '" alt="" loading="lazy" decoding="async"></a>' +
-        '<div class="top-copy">' + util.badgesHTML(n) + util.catTag(n.category) + (big ? '<h2>' : '<h3>') + '<a href="' + esc(util.articleUrl(n)) + '">' + esc(n.title) + '</a>' + (big ? '</h2>' : '</h3>') +
-        (big && n.subtitle ? '<p>' + esc(n.subtitle) + '</p>' : '') + '<span class="time">' + util.timeAgo(n.date) + '</span></div></article>';
+        '<div class="top-copy">' + (big ? '<div class="top-kicker">' : '') + util.badgesHTML(n) + util.catTag(n.category) + (big ? '</div><h2>' : '<h3>') + '<a href="' + esc(util.articleUrl(n)) + '">' + esc(n.title) + '</a>' + (big ? '</h2>' : '</h3>') +
+        (big && n.subtitle ? '<p>' + esc(n.subtitle) + '</p>' : '') + (big && tops.length > 1 ? excerptHTML(n, '', true) : '') + '<span class="time">' + util.timeAgo(n.date) + '</span></div></article>';
     $('front-tops').innerHTML = tops.length ? topCard(tops[0], true) + (tops.length > 1 ? '<div class="top-side">' + tops.slice(1).map(n => topCard(n)).join('') + '</div>' : '') : '';
     $('front-tops').hidden = !tops.length;
+    if (tops.length > 1) fitExcerpt($('front-tops').querySelector('.top-main'));
 
     /* 3. Últimas publicações: linha do tempo com o horário (o que já está na manchete e nas chamadas fica de fora) */
     const hhmmBR = d => esc(new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }));
@@ -158,6 +165,24 @@ JB.ready.then(function () {
     }
 
     /* 6. Blocos por editoria */
+    // Duplas lado a lado (a partir de 992 px, col-lg-6): mede onde termina o conteúdo de cada coluna
+    const pairs = [];
+    const sideBySide = () => window.matchMedia('(min-width: 992px)').matches;
+    // offsetTop ignora o deslocamento da animação de entrada (motion.js), que getBoundingClientRect contaria
+    const colBottom = col => { const l = col.lastElementChild || col; return l.offsetTop + l.offsetHeight; };
+    function balancePair(box) {
+        const cols = [...box.children];
+        cols.forEach(c => c.querySelectorAll('.mini-sub').forEach(p => { p.hidden = true; p.classList.remove('is-1'); }));
+        if (cols.length !== 2 || !sideBySide()) return;
+        const h = cols.map(colBottom), s = h[0] <= h[1] ? 0 : 1, fits = () => colBottom(cols[s]) <= h[1 - s] + 1;
+        for (const p of cols[s].querySelectorAll('.mini-sub')) {
+            p.hidden = false;
+            if (fits()) continue;
+            p.classList.add('is-1');   // não cabem 2 linhas: tenta 1 (termina em "…")
+            if (!fits()) { p.hidden = true; p.classList.remove('is-1'); }
+            break;
+        }
+    }
     document.querySelectorAll('.home-section').forEach(sec => {
         const cats = sec.dataset.home.split(',');
         if (sec.querySelector('[data-grid]')) {   // uma editoria, em grade
@@ -181,7 +206,27 @@ JB.ready.then(function () {
             const shown = take(list.slice(0, k));
             return '<div class="col-lg-6">' + catHead(c) + feature(shown[0]) + shown.slice(1).map(mini).join('') + '</div>';
         }).join('');
+        // Lado a lado, a coluna mais curta (ex.: a outra abre com foto) ganha mais chamadas reais da
+        // própria editoria enquanto couberem; o que sobrar é preenchido com o resumo das chamadas.
+        if (sideBySide()) {
+            const pools = lists.map(x => x.list.slice(k));
+            for (let i = 0; i < 4; i++) {
+                const cols = [...box.children], h = cols.map(colBottom), s = h[0] <= h[1] ? 0 : 1;
+                const next = pools[s].find(n => !used.has(n.id));
+                if (!next) break;
+                cols[s].insertAdjacentHTML('beforeend', mini(next));
+                if (colBottom(cols[s]) > h[1 - s] + 1) { cols[s].lastElementChild.remove(); break; }
+                take([next]);
+            }
+        }
+        pairs.push(box);
+        balancePair(box);
     });
+    // Resumos das chamadas: refeitos quando a largura muda ou as fontes terminam de carregar
+    let balanceTimer = 0;
+    const rebalance = () => { clearTimeout(balanceTimer); balanceTimer = setTimeout(() => pairs.forEach(balancePair), 150); };
+    window.addEventListener('resize', rebalance);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(rebalance);
 
     /* 7. Editorial e opinião */
     const editorial = fresh(all).find(n => n.kind === 'editorial');
@@ -222,7 +267,7 @@ JB.ready.then(function () {
     if (JB.RSS) JB.RSS.items(8).then(items => {
         const list = (items || []).map(i => Object.assign(i, { href: util.safeUrl(i.link) })).filter(i => i.href);
         if (!list.length) return;
-        $('home-rss-list').innerHTML = list.map(i => '<li class="col pe-md-4"><a href="' + esc(i.href) + '" rel="noopener noreferrer nofollow" target="_blank">' + esc(i.title) +
+        $('home-rss-list').innerHTML = list.map(i => '<li><a href="' + esc(i.href) + '" rel="noopener noreferrer nofollow" target="_blank">' + esc(i.title) +
             '<span class="visually-hidden"> (abre o site de ' + esc(i.source || 'origem') + ' em outra aba)</span></a><span class="rss-meta">' + esc(i.source || '') +
             (i.date ? ' · ' + esc(util.fmtDate(i.date)) : '') + '</span></li>').join('');
         $('home-rss').hidden = false;

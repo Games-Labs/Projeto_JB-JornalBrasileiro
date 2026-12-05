@@ -7,7 +7,7 @@ atualizado: 2026-12-04
 # Contas e banimentos (painel)
 
 **Onde**: `pages/admin-usuarios.html` → `initUsers()` em `assets/js/admin.js`; dados por `JB.Moderation` (`supabase-backend.js`).
-**Lista**: todas as contas, **paginada no servidor** (25 por página, `admin_users(p_query, p_filter, p_limit, p_offset)` devolve também `total`). Busca por nome/e-mail; filtros: equipe, leitores, banidas agora, sem idade confirmada, equipe sem MFA. "Detalhes" abre sessões (IP completo para admin, mascarado para coordenação), banimentos anteriores, pedido de recuperação de MFA e histórico (40 eventos da auditoria) — `admin_user_detail(id)`.
+**Lista**: todas as contas, **paginada no servidor** (25 por página, `admin_users(p_query, p_filter, p_limit, p_offset)` devolve também `total`). Busca por nome/e-mail; filtros: equipe, leitores, banidas agora, sem idade confirmada, equipe sem MFA. "Detalhes" abre sessões (IP completo para admin, mascarado para coordenação), banimentos anteriores, pedido de recuperação de MFA (com **Aprovar/Recusar** para administradores quando é da equipe, migração 17 🔲), quantos **códigos de recuperação** valem e histórico (40 eventos da auditoria) — `admin_user_detail(id)`. Ver [[Recuperacao-MFA-por-Email]].
 
 ## Banimento ✅
 `ban_account(id, motivo, dias | null)`: grava em `account_bans`, define `auth.users.banned_until` (permanente = 100 anos), **apaga as sessões e as inscrições de push** da conta. `unban_account(ban, motivo)` desfaz. Motivo obrigatório (3–500), prazo 1–3650 dias ou permanente.

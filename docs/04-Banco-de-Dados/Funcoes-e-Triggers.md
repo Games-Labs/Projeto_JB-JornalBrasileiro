@@ -38,6 +38,7 @@ Fonte: `supabase/01_schema.sql`. Quando uma função aparece mais de uma vez no 
 | `news_clear_updated` | news (insert) | zera `updated_at` |
 | `news_set_creator` / `news_set_editors` | news | criador = `auth.uid()` imutável; só criador/editor altera `editors` |
 | `news_clean_labels` | news | descarta tags/selos inexistentes ou inativos |
+| `news_guard_featured` (migração 15, 🔲 não aplicada) | news | antes de insert/update: se `current_user` é anon/authenticated e não `is_editor()`, `featured` volta ao valor anterior (ou false) |
 | `news_notify` (after update) | news | notifica quem segue / cobertura ao vivo → `notify_users` |
 | `comments_set_author` / `comments_protect_update` | comments | força autoria/nome; update só altera `text`, `edited_at` pelo banco |
 | `throttle_*` (`throttle_inserts`) | comments, reports, newsletter | 5 comentários/min por conta; visitantes 150/10 min; 150 denúncias e 150 inscrições/10 min (globais) |
@@ -54,7 +55,7 @@ Fonte: `supabase/01_schema.sql`. Quando uma função aparece mais de uma vez no 
 - Recuperação do MFA: `email_proof_recent()` (amr otp/magiclink ≤15 min), `mfa_recovery_status/request/cancel/complete()`; `log_account_event` redefinida (aal2 + `mfa.verified` cancela pedido pendente) ([[Recuperacao-MFA-por-Email]]).
 - Moderação: `admin_users(q, filtro, limit, offset)`, `admin_user_detail(id)`, `can_moderate(id)`, `ban_account`, `unban_account`, `block_network`, `unblock_network` ([[Moderacao-de-Contas]]).
 - CAPTCHA: `captcha_required()`, `captcha_grant(segredo, ação)`, gatilho `captcha_consume` (BEFORE INSERT `captcha_comments` em comments e `captcha_reports` em reports) ([[CAPTCHA-Comentarios-e-Denuncias]]).
-- Aparência: `site_status()` ampliada (educa/decoration/banner, só no período), `site_appearance()`, `set_site_appearance(...)` ([[Aparencia-do-Site]]).
+- Aparência: `site_status()` ampliada (educa/decoration/banner, só no período), `site_appearance()`, `set_site_appearance(...)` ([[Aparencia-do-Site]]). Migração 14 (🔲): + `banner_style` nas duas leituras e `set_site_appearance(p_educa, p_decoration, p_banner, p_starts, p_ends, p_banner_style)` (valida a paleta; a de 5 parâmetros é removida).
 - RSS: `rss_sources_admin()`, `rss_add_source`, `rss_review` (admin), `rss_toggle`, `rss_remove`, `rss_store` ([[Integracoes-RSS]]).
 - `security_overview()` ganhou `push_hook_ok`, `captcha_server`, `bans_active`, `ip_blocks_active`, `mfa_recoveries_pending`.
 - Todas `security definer` com `search_path` fixo; `execute` revogado de `public`/`anon` e dado só a `authenticated` (o próprio corpo confere o cargo).

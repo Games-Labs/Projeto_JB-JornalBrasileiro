@@ -13,7 +13,7 @@
 (function () {
     'use strict';
 
-    const KEYS = { news: 'jb_news', users: 'jb_users', session: 'jb_session', reports: 'jb_reports', cookies: 'jb_cookies', views: 'jb_views', favs: 'jb_favs', history: 'jb_history', comments: 'jb_comments', newsletter: 'jb_newsletter', theme: 'jb_theme', authors: 'jb_authors', versions: 'jb_versions', a11y: 'jb_a11y', seed: 'jb_seed', roleLog: 'jb_role_log', drafts: 'jb_drafts', site: 'jb_site', tags: 'jb_tags', badges: 'jb_badges', follows: 'jb_follows', notifs: 'jb_notifs', visits: 'jb_visits', visitDay: 'jb_visit_day', place: 'jb_place', ext: 'jb_ext' };
+    const KEYS = { news: 'jb_news', users: 'jb_users', session: 'jb_session', reports: 'jb_reports', cookies: 'jb_cookies', views: 'jb_views', favs: 'jb_favs', history: 'jb_history', comments: 'jb_comments', newsletter: 'jb_newsletter', theme: 'jb_theme', authors: 'jb_authors', versions: 'jb_versions', a11y: 'jb_a11y', seed: 'jb_seed', roleLog: 'jb_role_log', drafts: 'jb_drafts', site: 'jb_site', tags: 'jb_tags', badges: 'jb_badges', follows: 'jb_follows', notifs: 'jb_notifs', visits: 'jb_visits', visitDay: 'jb_visit_day', place: 'jb_place', ext: 'jb_ext', authInfo: 'jb_auth_info' };
 
     // Fallback em memória caso o localStorage esteja bloqueado
     const memory = {};
@@ -439,7 +439,13 @@
         return item;
     }
     const News = {
-        everything() { return read(KEYS.news, []).map(withDefaults).sort((a, b) => new Date(b.date) - new Date(a.date)); },   // painel: todos os status
+        // Painel: todos os status. Como a RLS (migração 16): fora a redação, só as publicadas, e o
+        // professor vê também os rascunhos do JB Educa.
+        everything() {
+            const all = Auth.isNewsroom(), prof = Auth.role() === 'professor';
+            return read(KEYS.news, []).map(withDefaults).filter(n => all || isPublished(n) || (prof && n.division === 'educa'))
+                .sort((a, b) => new Date(b.date) - new Date(a.date));
+        },
         published() { return News.everything().filter(isPublished); },                                                // todas as divisões
         all() { return News.published().filter(n => n.division === 'jb'); },                                         // o jornal (leitores: só publicadas)
         byDivision(d) { return News.published().filter(n => n.division === d); },
@@ -656,7 +662,7 @@
             write(KEYS.visits, Object.keys(all).sort().slice(-400).reduce((o, k) => { o[k] = all[k]; return o; }, {}));
         },
         load() { return Promise.resolve(true); },
-        list(days) { const all = read(KEYS.visits, {}) || {}; return lastDays(days || 30, Object.keys(all).map(d => Object.assign({ day: d }, all[d]))); }
+        list(days) { const all = Auth.isNewsroom() ? read(KEYS.visits, {}) || {} : {}; return lastDays(days || 30, Object.keys(all).map(d => Object.assign({ day: d }, all[d]))); }
     };
 
     /* ---------- Autores (jornalistas e colunistas) ---------- */
@@ -729,6 +735,7 @@
         async requestPasswordReset() { return { ok: false, error: 'A recuperação de senha por e-mail só funciona com o Supabase configurado.' }; },
         async verifyRecoveryCode() { return { ok: false, error: 'A recuperação de senha por e-mail só funciona com o Supabase configurado.' }; },
         async recoveryState() { return 'unsupported'; },
+        emailLinkState() { return ''; },
         async updatePassword() { return { ok: false, error: 'A recuperação de senha por e-mail só funciona com o Supabase configurado.' }; },
         // Segurança da conta. No modo local (login simulado) não há MFA, Google nem confirmação de
         // idade no servidor: a conta já nasce liberada. supabase-backend.js troca tudo isto.
@@ -736,6 +743,7 @@
         mfaState() { return Auth.current() ? 'ok' : null; },          // 'ok' | 'challenge' | 'enroll' | null
         accountOk() { return Auth.ageOk() && Auth.mfaState() === 'ok'; },
         async googleAvailable() { return false; },
+        googleCached() { return false; },
         async loginWithGoogle() { return { ok: false, error: 'O login com o Google só funciona com o Supabase configurado.' }; },
         async confirmAge() { return { ok: true }; },
         async mfaFactors() { return []; },
@@ -756,6 +764,8 @@
         // ou verificação em duas etapas pendente), igual a my_role() no banco.
         role() { return Auth.accountOk() ? Auth.realRole() : null; },
         isStaff() { return STAFF_ROLES.includes(Auth.role()); },
+        // A redação do jornal (admin, coordenador, jornalista): o professor fica só no JB Educa (migração 16)
+        isNewsroom() { return ['admin', 'coordenador', 'jornalista'].includes(Auth.role()); },
         isEditor() { return EDITOR_ROLES.includes(Auth.role()); },
         // Status que o usuário pode dar a uma matéria (jornalista: só até "Aprovada")
         allowedStatuses() { return Auth.isEditor() ? STATUS_FLOW.slice() : Auth.isStaff() ? JOURNALIST_STATUSES.slice() : []; },
@@ -847,7 +857,15 @@
         // Só quem tem conta denuncia (no Supabase o banco confere). null = sem conta liberada.
         add(r) {
             if (!Auth.current() || !Auth.accountOk()) return null;
-            const list = read(KEYS.reports, []); r.id = uid(); r.date = new Date().toISOString(); r.attachments = r.attachments || []; list.push(r); write(KEYS.reports, list); return r;
+            const list = read(KEYS.reports, []); r.id = uid(); r.date = new Date().toISOString(); r.attachments = r.attachments || [];
+            // Anônima: como o gatilho reports_protect (migração 18), sem nome, e-mail, nome original do
+            // arquivo nem a hora exata.
+            if (r.anonymous) {
+                r.name = ''; r.email = '';
+                r.attachments = r.attachments.map((a, i) => Object.assign({}, a, { name: 'anexo-' + (i + 1) + ((/\.[a-z]+$/.exec(String(a.name || '').toLowerCase()) || [''])[0]) }));
+                const d = new Date(); d.setMinutes(0, 0, 0); r.date = d.toISOString();
+            }
+            list.push(r); write(KEYS.reports, list); return r;
         },
         remove(id) { write(KEYS.reports, read(KEYS.reports, []).filter(r => r.id !== id)); },
         load() { return Promise.resolve(true); },   // no Supabase baixa as denúncias só no painel
@@ -927,26 +945,30 @@
     // no Supabase, o banco fecha o site para quem não é da equipe (site_status / set_lockdown).
     // Aparência (JB Educa visível, decoração e mensagem com agenda): no modo local, também só neste navegador.
     const DECORATIONS = ['', 'natal', 'ano-novo', 'carnaval', 'pascoa', 'junina', 'independencia'];
+    // Cor da faixa da mensagem no topo: paleta fixa (pares fundo/texto no CSS, com contraste garantido). '' = padrão do tema
+    const BANNER_STYLES = ['', 'verde', 'vermelho', 'azul', 'dourado', 'grafite'];
+    const toneOf = v => BANNER_STYLES.includes(String(v || '')) ? String(v || '') : '';
     const onAir = a => (!a.starts || Date.parse(a.starts) <= Date.now()) && (!a.ends || Date.parse(a.ends) > Date.now());
     const Site = {
         status() {
             const s = read(KEYS.site, null) || {}, a = s.appearance || {}, live = onAir(a);
             return Promise.resolve({ lockdown: !!s.lockdown, message: s.lockdown ? String(s.message || '') : '', since: s.lockdown ? s.since || null : null,
-                educa: a.educa !== false, decoration: live ? a.decoration || '' : '', banner: live ? a.banner || '' : '' });
+                educa: a.educa !== false, decoration: live ? a.decoration || '' : '', banner: live ? a.banner || '' : '', bannerStyle: live ? toneOf(a.bannerStyle) : '' });
         },
         appearance() {
             if (!Auth.isEditor()) return Promise.resolve({ ok: false, error: 'Sem permissão.' });
             const a = (read(KEYS.site, null) || {}).appearance || {};
-            return Promise.resolve({ ok: true, educa: a.educa !== false, decoration: a.decoration || '', banner: a.banner || '', starts: a.starts || null, ends: a.ends || null, changedAt: a.changedAt || null, changedBy: a.changedBy || '' });
+            return Promise.resolve({ ok: true, educa: a.educa !== false, decoration: a.decoration || '', banner: a.banner || '', bannerStyle: toneOf(a.bannerStyle), styleReady: true, starts: a.starts || null, ends: a.ends || null, changedAt: a.changedAt || null, changedBy: a.changedBy || '' });
         },
-        setAppearance({ educa, decoration, banner, starts, ends }) {
+        setAppearance({ educa, decoration, banner, starts, ends, bannerStyle }) {
             if (!Auth.isAdmin()) return Promise.resolve({ ok: false, error: 'Só administradores mudam a aparência do site.' });
             banner = String(banner || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 200);
             if (!DECORATIONS.includes(decoration || '')) return Promise.resolve({ ok: false, error: 'Decoração inválida.' });
             if (/[<>]/.test(banner)) return Promise.resolve({ ok: false, error: 'A mensagem não pode ter HTML.' });
+            if (!BANNER_STYLES.includes(bannerStyle || '')) return Promise.resolve({ ok: false, error: 'Cor da mensagem inválida.' });
             if (starts && ends && Date.parse(ends) <= Date.parse(starts)) return Promise.resolve({ ok: false, error: 'O fim precisa ser depois do início.' });
             const s = read(KEYS.site, null) || {}, me = Auth.current();
-            s.appearance = { educa: educa !== false, decoration: decoration || '', banner, starts: starts || null, ends: ends || null, changedAt: new Date().toISOString(), changedBy: me ? me.name : '' };
+            s.appearance = { educa: educa !== false, decoration: decoration || '', banner, bannerStyle: bannerStyle || '', starts: starts || null, ends: ends || null, changedAt: new Date().toISOString(), changedBy: me ? me.name : '' };
             write(KEYS.site, s);
             return Promise.resolve({ ok: true });
         },
@@ -1010,7 +1032,7 @@
     const COOKIE_CATEGORIES = [
         { key: 'necessary', label: 'Necessários', locked: true,
             desc: 'Fazem o site funcionar e protegem a sua conta. Não podem ser desligados.',
-            items: ['Sessão de login e verificação em duas etapas (Supabase Auth)', 'Proteção contra robôs no login e no cadastro (Cloudflare Turnstile)', 'Tema claro/escuro, tamanho do texto, alto contraste e menos animação', 'Favoritos de quem navega sem conta e rascunhos do editor', 'Estas escolhas de cookies e uma cópia das páginas públicas já abertas, para ler sem internet'] },
+            items: ['Sessão de login e verificação em duas etapas (Supabase Auth)', 'Proteção contra robôs no login e no cadastro (Cloudflare Turnstile)', 'Tema claro/escuro, tamanho do texto, alto contraste e menos animação', 'Favoritos de quem navega sem conta e rascunhos do editor', 'Estas escolhas de cookies e uma cópia das páginas públicas já abertas, para ler sem internet', 'Se o login com o Google está disponível (só para mostrar o botão mais rápido)'] },
         { key: 'preferences', label: 'Preferências',
             desc: 'Lembram o que você fez para personalizar o site.',
             items: ['Histórico de leitura (últimas 30 matérias) e as recomendações da Minha Central', 'Cidade escolhida para a previsão do tempo'] },
@@ -1613,7 +1635,7 @@
 
     if (!remote) { seed(); Badges.load(); }   // no modo Supabase os dados vêm do servidor
     window.JB = {
-        remote, mode: 'local', ready: Promise.resolve(), authReady: Promise.resolve(), loadError: null, flush, storageOk: () => storageOk, PASSWORD_MIN, MIN_AGE, KEYS, Captcha, Security, Sessions, Moderation, RSS, DECORATIONS,
+        remote, mode: 'local', ready: Promise.resolve(), authReady: Promise.resolve(), loadError: null, flush, storageOk: () => storageOk, PASSWORD_MIN, MIN_AGE, KEYS, Captcha, Security, Sessions, Moderation, RSS, DECORATIONS, BANNER_STYLES,
         CATEGORIES, KINDS, SUBJECTS, EDUCA_KINDS, ALL_CATEGORIES, ALL_KINDS, DIVISIONS, VERDICTS, OPINION_KINDS, VERSIONED, IMAGES, STATUS, STATUS_FLOW, ROLES, STAFF_ROLES, JOURNALIST_STATUSES,
         BADGES, BADGE_COLORS, DEFAULT_PLACE,
         CHART_TYPES, News, Authors, Versions, Auth, Members, Reports, Cookies, Views, Favs, History, Comments, Newsletter, Theme, A11y, Media, Drafts, Site,

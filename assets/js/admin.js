@@ -40,6 +40,7 @@ JB.authReady.then(function () {
     }
     const me = Auth.current();
     const editor = Auth.isEditor();                     // coordenador ou admin
+    const newsroom = Auth.isNewsroom();                 // redação do jornal (o professor fica só no JB Educa, migração 16)
     const allowedStatuses = Auth.allowedStatuses();     // jornalista/professor: rascunho, revisão, aprovada
     const msg = $('admin-msg');
     const note = (t, type) => { msg.className = 'alert alert-' + (type || 'success'); msg.textContent = t; msg.hidden = false; clearTimeout(note.t); note.t = setTimeout(() => { msg.hidden = true; }, 4500); };
@@ -66,17 +67,17 @@ JB.authReady.then(function () {
         rss: '<path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/><circle cx="6" cy="18" r="1.5"/>',
         aparencia: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.9 1.4-2l-.4-1a1.6 1.6 0 0 1 1.5-2.2h2A4 4 0 0 0 20.5 11 8 8 0 0 0 12 3.5z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>'
     };
-    // [id, endereço, nome, só coordenação]
+    // [id, endereço, nome, só coordenação (true) ou só a redação ('newsroom')]
     const NAV = [
         ['Redação', [['geral', 'admin.html', 'Visão geral'], ['materias', 'admin-materias.html', 'Matérias'], ['escrever', 'editor.html' + (Auth.role() === 'professor' ? '?divisao=educa' : ''), Auth.role() === 'professor' ? 'Novo material' : 'Escrever matéria']]],
         ['Conteúdo', [['autores', 'admin-autores.html', 'Autores', true], ['selos', 'admin-selos-tags.html', 'Selos e tags', true], ['rss', 'admin-rss.html', 'Integrações RSS', true]]],
-        ['Público', [['audiencia', 'admin-audiencia.html', 'Audiência e visitas'], ['comentarios', 'admin-comentarios.html', 'Comentários', true], ['denuncias', 'admin-denuncias.html', 'Denúncias', true], ['usuarios', 'admin-usuarios.html', 'Contas e banimentos', true]]],
+        ['Público', [['audiencia', 'admin-audiencia.html', 'Audiência e visitas', 'newsroom'], ['comentarios', 'admin-comentarios.html', 'Comentários', true], ['denuncias', 'admin-denuncias.html', 'Denúncias', true], ['usuarios', 'admin-usuarios.html', 'Contas e banimentos', true]]],
         ['Administração', [['equipe', 'admin-equipe.html', 'Equipe e cargos', true], ['aparencia', 'admin-aparencia.html', 'Aparência do site', true], ['seguranca', 'admin-seguranca.html', 'Segurança', true]]]
     ];
     const ico = k => '<svg class="admin-nav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICO[k] + '</svg>';
     $('admin-nav').innerHTML = '<div class="admin-nav-who">' + util.avatarHTML(me, 'avatar-sm') + '<span><strong>' + esc(me.name) + '</strong><small>' + esc(util.roleLabel(me.role)) + ' ' + util.sealHTML(me.role) + '</small></span></div>' +
         NAV.map(g => {
-            const items = g[1].filter(i => !i[3] || editor);
+            const items = g[1].filter(i => !i[3] || (i[3] === 'newsroom' ? newsroom : editor));
             return items.length ? '<p class="admin-nav-group">' + g[0] + '</p><ul>' + items.map(i => '<li><a href="' + i[1] + '"' + (i[0] === section ? ' aria-current="page" class="active"' : '') + '>' + ico(i[0]) + '<span>' + i[2] + '</span>' +
                 (i[0] === 'materias' || i[0] === 'denuncias' || i[0] === 'comentarios' ? '<span class="admin-nav-count" data-count="' + i[0] + '"></span>' : '') + '</a></li>').join('') + '</ul>' : '';
         }).join('');
@@ -93,7 +94,7 @@ JB.authReady.then(function () {
 
     // Página só da coordenação aberta por jornalista/professor
     const EDITOR_ONLY = ['autores', 'selos', 'comentarios', 'denuncias', 'equipe', 'seguranca', 'usuarios', 'aparencia', 'rss'];
-    const blocked = EDITOR_ONLY.includes(section) && !editor;
+    const blocked = (EDITOR_ONLY.includes(section) && !editor) || (section === 'audiencia' && !newsroom);
 
     // Cargo trocado (ou conta removida da equipe) por outra pessoa enquanto o painel está aberto:
     // confere de novo ao voltar para a aba e a cada minuto, e recarrega se o acesso mudou.
@@ -142,7 +143,7 @@ JB.authReady.then(function () {
             ? [card('Denúncias', v('reports', Reports.all().length), 'admin-denuncias.html'), card('Comentários', v('comments', JB.Comments.flat().length), 'admin-comentarios.html'),
                 card('Leituras', JB.Views.total(), 'admin-audiencia.html'), card('Newsletter', v('newsletter', JB.Newsletter.count()))]
             : [card('Minhas em produção', list.filter(n => producing(n) && Auth.isOwnNews(n)).length, 'admin-materias.html?mine=1&status=producao'),
-                card('Aguardando publicação', list.filter(n => n.status === 'aprovada' && Auth.isOwnNews(n)).length, 'admin-materias.html?mine=1&status=aprovada'), card('Leituras', JB.Views.total(), 'admin-audiencia.html')]);
+                card('Aguardando publicação', list.filter(n => n.status === 'aprovada' && Auth.isOwnNews(n)).length, 'admin-materias.html?mine=1&status=aprovada'), card('Leituras', JB.Views.total(), newsroom ? 'admin-audiencia.html' : '')]);
         box.innerHTML = cards.join('');
     }
     function renderTodo() {
@@ -164,6 +165,8 @@ JB.authReady.then(function () {
     // Visitantes: páginas vistas (sempre) e visitantes diferentes por dia (só de quem aceitou "Estatísticas")
     async function renderVisits() {
         const box = $('visits-chart'); if (!box) return;
+        // Audiência do site inteiro: só a redação (o banco devolve vazio para o professor)
+        if (!newsroom) { const col = box.closest('.col-xl-8') || box.closest('section'); if (col) col.hidden = true; return; }
         const days = Number(($('visits-range') || {}).value) || 30;
         box.innerHTML = util.loadingHTML('Carregando visitas…');
         const ok = await JB.Visits.load(days);
@@ -450,12 +453,18 @@ JB.authReady.then(function () {
             const list = Reports.all();
             $('reports-count').textContent = plural(list.length, 'denúncia', 'denúncias');
             navCount('denuncias', list.length);
-            rows.innerHTML = list.map(r =>
-                '<div class="panel-box mb-3"><div class="d-flex justify-content-between gap-2"><strong>' + esc(r.subject) + '</strong>' +
+            // Identificadas e anônimas em blocos separados (migração 18: nas anônimas o banco já tirou
+            // nome, e-mail, nome dos arquivos e a hora exata)
+            const card = r => '<div class="panel-box mb-3"><div class="d-flex justify-content-between gap-2"><strong>' + esc(r.subject) + '</strong>' +
                 '<button class="btn btn-sm btn-outline-primary" data-rdel="' + esc(r.id) + '">Excluir</button></div>' +
-                '<small class="text-muted">' + esc(util.fmtDate(r.date)) + ' • ' + (r.anonymous ? 'Anônimo' : esc(r.name || '—') + ' (' + esc(r.email || 'sem e-mail') + ')') + '</small>' +
-                '<p class="mb-1 mt-2" style="white-space:pre-wrap">' + esc(r.story) + '</p>' + attachmentsHTML(r) + '</div>').join('') ||
-                '<p class="text-muted">Nenhuma denúncia recebida.</p>';
+                '<small class="text-muted">' + (r.anonymous ? 'Por volta de ' + esc(util.fmtDate(r.date)) + ' • Anônima' : esc(util.fmtDate(r.date)) + ' • ' + esc(r.name || '—') + ' (' + esc(r.email || 'sem e-mail') + ')') + '</small>' +
+                '<p class="mb-1 mt-2" style="white-space:pre-wrap">' + esc(r.story) + '</p>' + attachmentsHTML(r) + '</div>';
+            const group = (title, items, empty) => '<h2 class="h5 mt-4 mb-3">' + esc(title) + ' <small class="text-muted">(' + items.length + ')</small></h2>' +
+                (items.map(card).join('') || '<p class="text-muted small">' + esc(empty) + '</p>');
+            const named = list.filter(r => !r.anonymous), anonymous = list.filter(r => r.anonymous);
+            rows.innerHTML = list.length
+                ? group('Identificadas', named, 'Nenhuma denúncia identificada.') + group('Anônimas', anonymous, 'Nenhuma denúncia anônima.')
+                : '<p class="text-muted">Nenhuma denúncia recebida.</p>';
             fillAttachments(list);
         }
         rows.addEventListener('click', e => {
@@ -830,7 +839,12 @@ JB.authReady.then(function () {
             box.innerHTML = '<div class="row g-3"><div class="col-lg-6">' +
                 '<h3>Sessões abertas</h3>' + (sessions.length ? '<ul class="acct-history">' + sessions.map(x => '<li>' + esc(util.deviceLabel(x.user_agent)) + ' · desde ' + esc(when(x.created_at)) + ' · último uso ' + esc(when(x.last_seen)) +
                     (x.network ? ' · ' + esc(x.network) : '') + (x.aal === 'aal2' ? ' · com MFA' : '') + '</li>').join('') + '</ul>' : '<p class="small text-muted">Nenhuma sessão aberta.</p>') +
-                (rec.status === 'pendente' ? '<div class="alert alert-warning small mt-2 mb-0">Recuperação sem o app autenticador pedida em ' + esc(when(rec.requested_at)) + ' (liberada a partir de ' + esc(when(rec.available_at)) + ').</div>' : '') +
+                (rec.status === 'pendente' ? '<div class="alert alert-warning small mt-2 mb-0">Recuperação sem o app autenticador pedida em ' + esc(when(rec.requested_at)) + ' (liberada a partir de ' + esc(when(rec.available_at)) + ').' +
+                    (rec.needs_approval ? (rec.approved_at ? ' Aprovada por ' + esc(rec.approved_by || '?') + ' em ' + esc(when(rec.approved_at)) + '.'
+                        : ' <strong>Aguarda a aprovação de um administrador.</strong>' + (admin && u.id !== me.id && rec.id
+                            ? '<span class="d-block mt-2">Confirme com a pessoa por outro canal (telefone, presencialmente) antes de aprovar. <button type="button" class="btn btn-sm btn-dark" data-rec-decide="' + esc(rec.id) + '" data-approve="1">Aprovar</button> <button type="button" class="btn btn-sm btn-outline-dark" data-rec-decide="' + esc(rec.id) + '" data-approve="">Recusar</button></span>' : '')) : '') +
+                    '</div>' : '') +
+                (typeof d.mfa_codes === 'number' ? '<p class="small text-muted mt-2 mb-0">Códigos de recuperação do MFA válidos: ' + d.mfa_codes + '.</p>' : '') +
                 '<h3>Banimento</h3>' + (u.ban ? '<p class="small"><strong>' + esc(banText(u.ban)) + '</strong>' + (u.ban.reason ? ' · motivo: ' + esc(u.ban.reason) : '') + '</p>' : '') + banForm + netForm +
                 '</div><div class="col-lg-6"><h3>Banimentos anteriores</h3>' + (bans.length ? '<ul class="acct-history">' + bans.map(b => '<li>' + esc(when(b.created_at)) + ' por ' + esc(b.by || '?') + ' · ' + esc(b.expires_at ? 'até ' + when(b.expires_at) : 'permanente') +
                     (b.reason ? ' · ' + esc(b.reason) : '') + (b.revoked_at ? ' · <em>retirado em ' + esc(when(b.revoked_at)) + ' por ' + esc(b.revoked_by || '?') + '</em>' : '') + '</li>').join('') + '</ul>' : '<p class="small text-muted">Nenhum.</p>') +
@@ -841,7 +855,19 @@ JB.authReady.then(function () {
         $('acct-filter').addEventListener('submit', e => { e.preventDefault(); query = e.target.elements.q.value.trim(); filter = e.target.elements.filter.value; page = 1; load(); });
         $('acct-f').addEventListener('change', () => { filter = $('acct-f').value; page = 1; load(); });
         $('acct-pager').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (!b) return; page = +b.dataset.page; load(); $('acct-count').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-        tbody.addEventListener('click', e => { const b = e.target.closest('[data-detail]'); if (b) openDetail(b.dataset.detail, b); });
+        tbody.addEventListener('click', async e => {
+            const b = e.target.closest('[data-detail]'); if (b) return openDetail(b.dataset.detail, b);
+            const d = e.target.closest('[data-rec-decide]'); if (!d) return;
+            const approve = !!d.dataset.approve;
+            if (!confirm(approve ? 'Aprovar a remoção do app autenticador desta conta? Faça isso só depois de confirmar com a pessoa por outro canal.' : 'Recusar o pedido de recuperação? A pessoa é avisada.')) return;
+            d.disabled = true;
+            const r = await JB.Moderation.decideRecovery(+d.dataset.recDecide, approve);
+            d.disabled = false;
+            if (!r.ok) return note(r.error, 'danger');
+            note(approve ? 'Recuperação aprovada. A pessoa conclui depois das 24 horas de espera.' : 'Pedido de recuperação recusado.');
+            const row = d.closest('.acct-detail-row'), id = row && row.dataset.for, btn = id && tbody.querySelector('[data-detail="' + CSS.escape(id) + '"]');
+            if (btn) { await openDetail(id, btn); await openDetail(id, btn); }
+        });
         // Formulários do detalhe: um único listener, registrado já na abertura da página
         tbody.addEventListener('submit', async e => {
             const f = e.target; e.preventDefault();
@@ -910,7 +936,11 @@ JB.authReady.then(function () {
     function initAppearance() {
         const admin = Auth.isAdmin(), form = $('look-form');
         const DECO = { natal: 'Natal', 'ano-novo': 'Ano-novo', carnaval: 'Carnaval', pascoa: 'Páscoa', junina: 'Festa junina', independencia: 'Independência' };
-        const DEFAULT = { educa: true, decoration: '', banner: '', starts: null, ends: null };
+        const DEFAULT = { educa: true, decoration: '', banner: '', bannerStyle: '', starts: null, ends: null };
+        // Cor da faixa da mensagem: só nomes da paleta fixa (JB.BANNER_STYLES; pares de cor no style.css)
+        const TONES = { '': 'Padrão do tema', verde: 'Verde', vermelho: 'Vermelho', azul: 'Azul', dourado: 'Dourado', grafite: 'Grafite' };
+        $('look-tones').innerHTML = (JB.BANNER_STYLES || ['']).filter(k => k in TONES).map(k => '<label class="look-tone"><input type="radio" name="bannerStyle" value="' + esc(k) + '">' +
+            '<span class="look-tone-chip"' + (k ? ' data-tone="' + esc(k) + '"' : '') + ' aria-hidden="true">Aa</span><span>' + esc(TONES[k]) + '</span></label>').join('');
         // Período sugerido de cada data (o próximo, ou o que está em curso). Páscoa e Carnaval dependem do ano.
         function easter(y) {
             const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
@@ -940,8 +970,8 @@ JB.authReady.then(function () {
             const per = k ? season(k) : null;
             if (!k) return '<label class="look-theme is-none"><input type="radio" name="decoration" value=""><span class="look-theme-name">Nenhum</span><span class="look-theme-when">Site sem decoração</span></label>';
             return '<label class="look-theme"><input type="radio" name="decoration" value="' + esc(k) + '">' +
-                '<span class="look-theme-art" aria-hidden="true"><span class="look-mini-ticker"></span>' + (k ? JB.ui.garland(k) : '<span class="look-mini-plain"></span>') +
-                '<span class="look-mini-head"><b></b><i></i></span><span class="look-mini-lines"></span></span>' +
+                '<span class="look-theme-art" aria-hidden="true"><span class="look-mini-ticker"></span><span class="look-mini-head"><b></b><i></i></span>' +
+                (k ? JB.ui.garland(k) : '<span class="look-mini-plain"></span>') + '<span class="look-mini-lines"></span></span>' +
                 '<span class="look-theme-name">' + esc(label) + '</span><span class="look-theme-when">' + (per ? 'Sugerido: ' + ddmm(per[0]) + ' a ' + ddmm(per[1]) : 'Site sem decoração') + '</span></label>';
         }).join('');
         const els = form.elements;
@@ -949,16 +979,19 @@ JB.authReady.then(function () {
         const toLocal = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
         const fromLocal = v => { if (!v) return null; const d = new Date(v); return isNaN(d) ? null : d.toISOString(); };
         const lookAlert = (t, type) => { const m = $('look-alert'); m.className = 'alert small alert-' + (type || 'success'); m.textContent = t; m.hidden = !t; };
-        const current = () => ({ educa: els.educa.checked, decoration: els.decoration.value, banner: els.banner.value.trim(), starts: fromLocal(els.starts.value), ends: fromLocal(els.ends.value) });
+        const toneValue = () => { const r = form.querySelector('input[name="bannerStyle"]:checked'); return r ? r.value : ''; };
+        const current = () => ({ educa: els.educa.checked, decoration: els.decoration.value, banner: els.banner.value.trim(), bannerStyle: toneValue(), starts: fromLocal(els.starts.value), ends: fromLocal(els.ends.value) });
         function fill(a) {
             // Marca o rádio direto: atribuir '' a um grupo de rádios (RadioNodeList.value) não marca "Nenhum" no Chrome
             const deco = DECO[a.decoration] ? a.decoration : '';
             form.querySelectorAll('input[name="decoration"]').forEach(r => { r.checked = r.value === deco; });
+            const tone = a.bannerStyle in TONES ? a.bannerStyle : '';
+            form.querySelectorAll('input[name="bannerStyle"]').forEach(r => { r.checked = r.value === tone; });
             els.educa.checked = a.educa !== false; els.banner.value = a.banner || '';
             els.starts.value = toLocal(a.starts); els.ends.value = toLocal(a.ends);
             preview();
         }
-        const same = (a, b) => a && b && a.educa === b.educa && a.decoration === b.decoration && a.banner === b.banner && (a.starts || null) === (b.starts || null) && (a.ends || null) === (b.ends || null);
+        const same = (a, b) => a && b && a.educa === b.educa && a.decoration === b.decoration && a.banner === b.banner && (a.bannerStyle || '') === (b.bannerStyle || '') && (a.starts || null) === (b.starts || null) && (a.ends || null) === (b.ends || null);
         function schedule(a) {
             const now = Date.now(), s = a.starts ? Date.parse(a.starts) : null, e = a.ends ? Date.parse(a.ends) : null;
             if (!a.decoration && !a.banner) return { state: 'off', text: 'Sem decoração nem mensagem.' };
@@ -982,7 +1015,7 @@ JB.authReady.then(function () {
             const a = current(), html = w.document.documentElement;
             w.document.querySelectorAll('.deco-garland, #site-banner').forEach(el => el.remove());
             delete html.dataset.decoration; html.classList.remove('jb-no-educa');
-            w.JB.ui.appearance({ educa: a.educa, decoration: a.decoration, banner: a.banner });
+            w.JB.ui.appearance({ educa: a.educa, decoration: a.decoration, banner: a.banner, bannerStyle: a.bannerStyle });
             if (frameTheme === 'dark') html.setAttribute('data-bs-theme', 'dark'); else html.removeAttribute('data-bs-theme');
         }
         function fit() {
@@ -1004,7 +1037,7 @@ JB.authReady.then(function () {
         function preview() {
             const a = current(), sc = schedule(a);
             $('look-banner-count').textContent = String(els.banner.value.length);
-            form.querySelectorAll('.look-theme').forEach(l => l.classList.toggle('is-checked', l.querySelector('input').checked));
+            form.querySelectorAll('.look-theme, .look-tone').forEach(l => l.classList.toggle('is-checked', l.querySelector('input').checked));
             const st = $('look-status');
             st.dataset.state = sc.state;
             st.textContent = { off: 'Site sem decoração', ended: 'Período encerrado', scheduled: 'Agendado', live: 'No ar' }[sc.state] + (a.decoration ? ' · ' + DECO[a.decoration] : '');
@@ -1044,7 +1077,10 @@ JB.authReady.then(function () {
         async function load() {
             const r = await JB.Site.appearance();
             if (!r.ok) { $('admin-section').innerHTML = r.missing ? '<div class="alert alert-secondary">' + esc(r.error) + '</div>' : failed('a aparência do site'); return; }
-            saved = { educa: r.educa, decoration: r.decoration, banner: r.banner, starts: r.starts, ends: r.ends };
+            saved = { educa: r.educa, decoration: r.decoration, banner: r.banner, bannerStyle: r.bannerStyle || '', starts: r.starts, ends: r.ends };
+            // Banco sem a migração 14: a cor fica no padrão (as outras opções aparecem, mas o salvar explica)
+            $('look-tone-help').textContent = r.styleReady === false ? 'Para usar outra cor, o banco precisa da migração supabase/14_cor_mensagem_topo.sql. Até lá, a faixa usa a cor padrão do tema.' :
+                'Cores prontas: o texto já vem na cor que garante a leitura (no tema escuro e no alto contraste também).';
             fill(saved);
             $('look-info').textContent = r.changedAt ? 'Última alteração em ' + util.fmtDate(r.changedAt) + (r.changedBy ? ' por ' + r.changedBy : '') + '.' : 'Ainda no padrão.';
         }
@@ -1142,7 +1178,10 @@ JB.authReady.then(function () {
         'tag.create': 'criou a tag', 'tag.edit': 'editou a tag', 'tag.delete': 'excluiu a tag', 'badge.create': 'criou o selo', 'badge.edit': 'editou o selo', 'badge.delete': 'excluiu o selo',
         'account.ban': 'baniu a conta de', 'account.unban': 'retirou o banimento de', 'account.session_ended': 'desconectou um aparelho', 'account.sessions_ended': 'desconectou os outros aparelhos',
         'account.mfa.recovery_requested': 'pediu a recuperação sem o app autenticador', 'account.mfa.recovery_cancelled': 'cancelou o pedido de recuperação',
-        'account.mfa.recovered': 'removeu o app autenticador pela recuperação por e-mail', 'site.ip_block': 'bloqueou a rede', 'site.ip_unblock': 'desbloqueou a rede',
+        'account.mfa.recovered': 'removeu o app autenticador pela recuperação por e-mail',
+        'account.mfa.codes_generated': 'gerou códigos de recuperação do MFA', 'account.mfa.code_failed': 'errou um código de recuperação do MFA',
+        'account.mfa.recovered_code': 'removeu o app autenticador com um código de recuperação', 'account.mfa.recovery_password_failed': 'errou a senha no pedido de recuperação do MFA',
+        'account.mfa.recovery_approved': 'aprovou a recuperação do MFA de', 'account.mfa.recovery_rejected': 'recusou a recuperação do MFA de', 'site.ip_block': 'bloqueou a rede', 'site.ip_unblock': 'desbloqueou a rede',
         'site.appearance': 'mudou a aparência do site', 'rss.create': 'cadastrou a fonte RSS', 'rss.approve': 'aprovou a fonte RSS', 'rss.revoke': 'revogou a fonte RSS',
         'rss.on': 'ativou a fonte RSS', 'rss.off': 'desativou a fonte RSS', 'rss.delete': 'removeu a fonte RSS'
     };
@@ -1156,7 +1195,7 @@ JB.authReady.then(function () {
         $('panel').hidden = false;
         navCount('materias', News.everything().length);
         if (blocked) {
-            $('admin-section').innerHTML = '<div class="alert alert-secondary">Esta área é da coordenação da redação. <a href="admin.html">Voltar à visão geral</a>.</div>';
+            $('admin-section').innerHTML = '<div class="alert alert-secondary">' + (section === 'audiencia' ? 'Esta área é da redação do jornal.' : 'Esta área é da coordenação da redação.') + ' <a href="admin.html">Voltar à visão geral</a>.</div>';
             return;
         }
         (MODULES[section] || initOverview)();

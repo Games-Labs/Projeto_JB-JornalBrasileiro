@@ -34,7 +34,7 @@
                         <li>✔ Anexos guardados em área privada: só a coordenação abre, por links temporários</li>
                     </ul>
                     <img src="../assets/img/institucional/denuncia-1200.webp" srcset="../assets/img/institucional/denuncia-720.webp 720w, ../assets/img/institucional/denuncia-1200.webp 1200w" sizes="(min-width: 992px) 40vw, 100vw" width="1200" height="675" class="img-fluid rounded border mt-3 report-illustration" alt="Lupa sobre um jornal com o logotipo do JB, ao lado de documentos com trechos tarjados e um carimbo de denúncia" loading="lazy" decoding="async">
-                    <p class="small mt-3 mb-0"><em>Projeto acadêmico: o relato é enviado ao banco de dados do portal e só a coordenação da redação pode lê-lo. Para evitar abuso, é preciso entrar numa conta para enviar; no envio anônimo o relato não guarda seu nome nem e-mail, mas o sistema de arquivos registra internamente qual conta enviou os anexos. Não envie informações reais ou sensíveis.</em></p>
+                    <p class="small mt-3 mb-0"><em>Projeto acadêmico: o relato é enviado ao banco de dados do portal e só a coordenação da redação pode lê-lo. Para evitar abuso, é preciso entrar numa conta para enviar; no envio anônimo o banco apaga seu nome e e-mail, o nome original dos arquivos e a ligação dos anexos com a sua conta, e guarda só a hora cheia do envio. Os registros de acesso dos provedores (Supabase e Cloudflare) continuam fora do alcance do site. Não envie informações reais ou sensíveis.</em></p>
                 </div>
                 <div class="col-lg-7">
                     <div class="alert alert-success" id="report-ok" role="status" hidden>✔ Denúncia registrada com sucesso. Obrigado por colaborar com o jornalismo de interesse público.</div>
@@ -54,7 +54,7 @@
                         <div class="mb-3">
                             <label class="form-label" for="anexo">Anexar Evidências (PDF, Imagens)</label>
                             <input type="file" class="form-control" id="anexo" accept=".pdf,image/jpeg,image/png,image/webp,image/gif" multiple aria-describedby="anexo-help anexo-list">
-                            <div class="form-text" id="anexo-help">Até 6 arquivos: imagens (reduzidas para no máximo 1600 px) e PDFs de até 5 MB.</div>
+                            <div class="form-text" id="anexo-help">Até 6 arquivos: imagens (reduzidas para no máximo 1600 px) e PDFs de até 5 MB. PDFs vão como estão e podem trazer o nome do autor nas propriedades do arquivo: no envio anônimo, confira antes ou envie como imagem.</div>
                             <ul class="small mb-0 mt-1" id="anexo-list" aria-live="polite"></ul>
                         </div>
                         <div class="form-check mb-3">

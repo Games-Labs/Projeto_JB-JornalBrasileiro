@@ -63,6 +63,7 @@
     JB.ready.then(function () {
         const { News, SUBJECTS, DIVISIONS } = JB;
         const grid = $('educa-grid'), info = $('educa-info');
+        if (!grid) return;   // JB Educa oculto na aba Aparência: layout.js trocou a página pelo aviso de "indisponível"
         if (JB.loadError) { grid.innerHTML = '<div class="col-12">' + util.errorHTML() + '</div>'; info.textContent = ''; return; }
         const params = new URLSearchParams(location.search);
         let subject = SUBJECTS[params.get('materia')] ? params.get('materia') : '';

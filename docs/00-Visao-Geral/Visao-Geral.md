@@ -8,7 +8,7 @@ tags: [visao-geral]
 
 ## Escopo (confirmado no código)
 - Front-end **multi-página** estático: HTML5, CSS3, JavaScript nativo (sem build, sem gerenciador de pacotes, sem lint, sem testes automatizados no repositório). Ver [[Arquitetura-Geral]].
-- Bootstrap 5.3.3 e supabase-js 2.45.4 (UMD) copiados em `assets/vendor/`; fontes Source Serif 4 e Inter em `assets/fonts/` (sem Google Fonts).
+- Bootstrap 5.3.3 e supabase-js 2.120.0 (UMD) copiados em `assets/vendor/`; fontes Source Serif 4 e Inter em `assets/fonts/` (sem Google Fonts).
 - Produção: **Supabase** (Postgres + Auth + Storage) e **Cloudflare Pages** (+ Pages Functions). Ver [[Cloudflare-Pages-e-Deploy]] e [[Supabase-Projeto-e-Configuracao]].
 - Modo de demonstração local (localStorage) quando `assets/js/config.js` tem `COLE_AQUI`. Ver [[Modos-de-Execucao]].
 

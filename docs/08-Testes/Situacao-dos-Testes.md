@@ -55,3 +55,50 @@ Sem decoração: 189 capturas iguais à entrega 1, salvo o texto de ajuda novo n
 - Teste funcional no modo local (conta de demonstração, 23 checagens): rádios e cartões, prévia montada, Natal na prévia (2 cordões), selo de situação, aviso de não salvo, período sugerido (01/12 00:00 a 06/01 23:59), mensagem escapada na prévia, prévia escura e celular, Educa oculto na prévia, painel sem decoração, `<`/`>` recusados, desfazer, salvar, prévia não conta visita, restaurar o padrão. Achou e corrigiu: "Nenhum" não era marcado ao restaurar/desfazer.
 - CSP: servidor local (127.0.0.1) aplicando o `_headers`. Com a CSP atual a prévia é bloqueada (quadro escondido e aviso; resto funciona); com `frame-src 'self'` as 23 checagens passam.
 - Observação de método: no Chrome headless as transições de CSS ficam paradas no primeiro quadro dentro de páginas sem pintura; as capturas finalizam as transições antes de fotografar (senão os botões aparecem com o estado anterior).
+
+### CSP com `frame-src 'self'` no simulador do Cloudflare (05/12/2026)
+- `npx wrangler pages dev` (aplica `_headers` e `functions/`) em duas cópias no scratchpad: modo Supabase (só leitura) e modo local.
+- Cabeçalho servido com `frame-src 'self' https://challenges.cloudflare.com https://www.youtube-nocookie.com` e `frame-ancestors 'self'`.
+- Prévia (com `sandbox`) no computador e no celular, claro e escuro; 23 checagens da aba passam (salvar, desfazer, restaurar no modo local).
+- Player `youtube-nocookie.com/embed/…` carregou sem violação de CSP; Turnstile carregou script e quadro no login sem violação, mas não completa fora do domínio publicado (chave do site).
+- Em `http://127.0.0.1`, `upgrade-insecure-requests` converte o pedido do quadro para `https` e o simulador não tem https: o teste da prévia usou cópia do `_headers` sem essa diretiva (o arquivo do projeto continua com ela). O antivírus da máquina injeta script nas páginas `http` locais e quebra o simulador em `https`.
+- Comparação final: 189 capturas, sem rolagem horizontal; só diferenças esperadas.
+- Pendente no site publicado: prévia com conta real de administrador, Turnstile completando e vídeo tocando.
+
+## Rodada do segundo `Fixes.md` (05/12/2026) — scripts no scratchpad, não versionados
+Chrome headless via CDP contra servidor local que aplica o `_headers` (CSP real) e roda `/api/ext` de verdade; modo Supabase (leitura do banco publicado) e modo local (cópia com `COLE_AQUI`).
+| O quê | Resultado |
+|---|---|
+| Crédito de edição | adicionar (botão e Enter), duplicado recusado, remover, salvar, recarregar, linha "Edição:" na matéria ✅ |
+| Selo "Vídeo" na manchete | claro, escuro e alto contraste, capturas; os outros selos iguais ✅ |
+| Capa (3.1–3.5) | 1920/1500/1200/1024/768/390/320 px, resumos reais, sem rolagem horizontal; recálculo no resize ✅ |
+| Cards de cotações e futebol | claro/escuro/390; dados reais pela `/api/ext`; falha total (TheSportsDB 429) mostra o aviso com "Tentar de novo" ✅ |
+| Aparência (cor da mensagem, cordão abaixo do cabeçalho) | salvar/recarregar/prévia no modo local; claro/escuro/alto contraste em 1500 e 390; contraste das 5 cores ≥ 6,5:1 (script) ✅. Modo Supabase só com a cor padrão (migração 14 não aplicada) |
+| Login/cadastro numa página | abas, teclado, foco, erro limpo ao trocar, cadastro local → `next`, `next` de matéria, 6 `next` maliciosos ignorados, `cadastro.html` redireciona, 390/320 sem rolagem; modo Supabase: sem violação de CSP, só o erro esperado do Turnstile fora do domínio (110200) ✅ |
+| Tempos (modo Supabase, servidor local) | Turnstile `api.js` começa em ~20 ms (antes ~170 ms); widget ~250 ms (antes ~470 ms); botão do Google ~0,16 s na volta (antes 0,4–1,1 s) |
+| `functions/api/rss.js` em Node | normal, corpo lento (aborta em 8 s), grande, redirecionamento, redirecionamento privado, servidor travado, localhost e 10.x ✅ |
+| Migrações 14 e 15 | ensaio no banco publicado dentro de `DO` que termina em `raise exception` (tudo desfeito; conferido depois que nada ficou): assinatura nova e antiga removida, grants, cor fora da paleta recusada, cor só dentro da agenda, sem cargo recusado, gatilho criado; lógica do gatilho como `authenticated` sem cargo (insert vira false, update mantém) e como dono (passa) ✅ |
+| Varredura de console e rolagem | 22 páginas públicas (modo Supabase) e 10 de conta/painel (modo local, admin), 390 e 1500 px: achou 2 problemas **pré-existentes** (confirmados contra o `HEAD`), ambos corrigidos — erro no `educa.html` com o Educa oculto e 46 px de rolagem em `cotacoes.html` |
+**Não testado**: Turnstile completando o desafio e Google no domínio publicado; migrações 14/15 aplicadas de verdade; card de futebol com várias competições ao mesmo tempo (a chave pública responde 429 depois de poucas rodadas; o caminho com dados foi testado pela `/api/ext` local depois que o limite passou, com a resposta que a API deu naquele momento).
+
+## Rodada de 05/12/2026 (professor, MFA, denúncias, PKCE) — scripts no scratchpad, não versionados
+| O quê | Como | Resultado |
+|---|---|---|
+| Migrações 14 e 15 | aplicadas em produção depois do ensaio; conferência só leitura | valores mantidos, assinatura antiga removida, gatilho presente ✅ |
+| Migrações 16, 17 e 18 juntas | um `DO` no projeto real que cria as 3, usuários fictícios (professor, jornalista, leitor, admin) e termina em `raise exception` (tudo desfeito; conferido depois: sem tabela, função, gatilho nem usuários de teste) | professor: 0 rascunho do jornal, 1 do Educa, 0 visitas; jornalista vê os dois e as visitas; lockdown: professor só Educa, 0 comentários; anon 0. Códigos: 10, formato, bcrypt, nenhum texto puro, aal1 recusado, errado/certo (maiúsculas), fatores e códigos apagados, auditoria, bloqueio na 6ª tentativa. Recuperação: recusada com códigos válidos, senha errada `{error:'senha'}`, jornalista exige aprovação, não conclui sem aprovação nem antes de 24 h, não-admin não decide, admin aprova, conclui; leitor sem prova de e-mail recusado, leitor sem aprovação. Denúncias: anexo de outra conta recusado; anônima com nome/e-mail vazios, `anexo-1.pdf`, hora cheia, dono do arquivo nulo, passe do CAPTCHA apagado, check recusa nome ✅ |
+| Modo local (professor, denúncia anônima, painel) | Chrome headless, `t-local17.mjs` | professor: rascunho do jornal some, Educa fica, menu e página de audiência fechados, quadro de visitas oculto; anônima com `anexo-N`, hora cheia; painel com "Identificadas (1)"/"Anônimas (1)", "15 minutos"; campo do código do e-mail no perfil; troca de senha local ok ✅ |
+| PKCE e tela de segurança (modo Supabase) | `t-sb17.mjs` contra cópia do site com uma conta **simulada** em script de teste | `login.html?code=` sem verifier: "E-mail confirmado…" e `code` some da URL; `redefinir-senha.html?code=` sem verifier: "Abra o link no mesmo navegador"; com verifier de recuperação e código falso: o supabase-js tenta a troca (`grant_type=pkce`) e a tela diz "Link expirado"; códigos (gerar, 10, copiar/baixar/"Já guardei", confirmação ao regerar, 390 px sem rolagem); usar código (formato, errado, certo → tela de ativar app); recuperação por e-mail com senha errada/certa e "Aguardando a aprovação" ✅ |
+| Regressão | varredura de console/CSP/rolagem: 22 páginas públicas (Supabase) + 15 de conta/painel (local, admin) em 390 e 1500 px; `t-auth.mjs` (login/cadastro/`next`); `t-credit.mjs` (editor em `file://`) | tudo limpo ✅ |
+**Não testado**: nada disso com **contas reais** (códigos de verdade, e-mail de reautenticação, link PKCE do e-mail real, aprovação de um admin real); migrações 16–18 aplicadas de verdade.
+
+## supabase-js 2.120.0 (05/12/2026)
+| Teste | Como | Resultado |
+|---|---|---|
+| Varredura pública com o banco real | `sweep.mjs` (22 páginas, 390 e 1500 px) | 44/44 sem erro de console, CSP ou rolagem |
+| Varredura de conta/painel | `sweep.mjs` no modo local, admin (14 páginas) | 28/28 |
+| Console sem filtro | `t-lib.mjs` (7 páginas, banco real) | só o aviso do Turnstile 110200 (domínio `127.0.0.1` não autorizado, de sempre) |
+| PKCE e Segurança | `t-sb18.mjs` (o `t-sb17` + verifier por pedido com `?sb_flow_id` e marca `/recovery`) | mesmos resultados de antes; formato novo vai para "Link expirado" com a troca tentada e o verifier apagado |
+| Google | botão aparece (provedor ligado); clique chega ao Google; URL gerada com `code_challenge` S256 | ok |
+| Regressão local | `t-auth.mjs`, `t-local17.mjs`, `t-credit.mjs` | ok |
+
+**Não testado**: login real, MFA real, troca/recuperação de senha real, upload real com a versão nova (precisa de contas; ver [[Checklist-de-Verificacao-Manual]]).

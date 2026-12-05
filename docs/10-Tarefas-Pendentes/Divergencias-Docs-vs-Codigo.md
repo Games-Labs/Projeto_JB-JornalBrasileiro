@@ -22,3 +22,9 @@ tags: [pendencias, auditoria]
 | 13 | DEPLOY "Limites conhecidos": comentários/denúncias sem CAPTCHA no servidor e "sem paginação" | `/api/verify` + gatilho `captcha_consume` (exigido após os segredos) e listas paginadas | **corrigido** no DEPLOY |
 | 14 | Nota anterior de Notificações: "Cloudflare ❓" como única pendência do push | o Vault também estava errado (`jb_push_hook_url` com o endereço de exemplo) | **corrigido** no Vault e nas notas |
 | 15 | DEPLOY "Recomeçar do zero" sem as tabelas/funções da 11 e da 12 (ver #9) | — | **corrigido** (bloco novo no roteiro) |
+| 16 | [[Recuperacao-MFA-por-Email]] e risco 15: remover o MFA exige "senha **e** e-mail" | `mfa_recovery_request`/`complete` exigem só `email_proof_recent()` (código por e-mail = login); a senha não entra | **corrigido** nas notas (05/12/2026) |
+| 17 | [[Aparencia-do-Site]]/README: cordão "entre o ticker e o cabeçalho" | desde 05/12/2026 fica abaixo do cabeçalho (pedido do `Fixes.md`) | **corrigido** |
+| 18 | [[Migrations]]: "`01_schema.sql` (1906 l.) … já incorpora 04–11" | o arquivo já tinha os blocos 12–15 no fim; agora 04–18 (3514 l.) | **corrigido** (05/12/2026) |
+| 19 | [[Recuperacao-de-Senha]]: link de recuperação "fluxo implícito" | desde 05/12/2026 o cliente usa PKCE (`?code=`) | **corrigido** |
+| 20 | [[Papeis-e-Permissoes]]/[[Politicas-RLS-e-Privilegios]]: professor "lê tudo" como pendência 🟡 | decisão tomada: migração 16 (🔲 aplicar) | **atualizado** |
+| 21 | [[Cloudflare-Pages-e-Deploy]]: branch de produção `main` | o site publicado serve os arquivos do commit `5fdc1a8` da `forkv2online` (`main` 14 commits atrás) | **corrigido** (05/12/2026; confirmar no painel do Cloudflare) |
