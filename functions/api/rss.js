@@ -8,6 +8,9 @@
    4. Lê título, link, resumo (texto puro), autor e data de cada item e grava pela RPC rss_store,
       que confere tudo de novo (texto puro, links http/https, tamanhos) e guarda só os 100 últimos.
    Nada do feed vira HTML no site: o JB mostra só o título, o resumo em texto e o link para a origem.
+   Automático (migração 21): o pg_cron do Supabase manda POST { cron: true } com o cabeçalho X-JB-Hook a
+   cada hora. Com o segredo certo (RSS_HOOK_SECRET aqui = jb_rss_hook_secret no Vault), a Function pede
+   as fontes vencidas (rss_due, no máximo 5) e grava cada uma por rss_store_hook, com os mesmos limites.
    Opcional: SUPABASE_URL / SUPABASE_ANON_KEY (padrão: o projeto de assets/js/config.js).
    ===================================================================== */
 const DEFAULT_SUPABASE_URL = 'https://cjzinwnyzcsxtwmgbcpo.supabase.co';
@@ -148,7 +151,46 @@ export function parseFeed(xml, base) {
 }
 
 /* ---------- Rota ---------- */
+// Baixa e lê um feed; devolve { feed, error } (error = texto curto para o painel)
+async function readFeed(url) {
+    try {
+        const r = await fetchFeed(url);
+        const feed = parseFeed(r.text, r.url);
+        return { feed, error: feed.items.length ? '' : 'nenhum item reconhecido (o endereço é mesmo de um feed RSS/Atom?)' };
+    } catch (e) {
+        return { feed: null, error: e && e.name === 'AbortError' ? 'o feed demorou demais para responder' : String((e && e.message) || 'falha ao baixar o feed') };
+    }
+}
+
+// Comparação sem atalho (o tempo não revela quantos caracteres batem)
+function sameSecret(a, b) {
+    a = String(a || ''); b = String(b || '');
+    let d = a.length ^ b.length;
+    for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+    return d === 0 && a.length > 0;
+}
+
+async function cronSync(env, base, key) {
+    const secret = env.RSS_HOOK_SECRET;
+    const rpc = (fn, args) => fetch(base + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) });
+    const due = await rpc('rss_due', { p_secret: secret }).catch(() => null);
+    if (!due || !due.ok) { console.warn('JB rss: rss_due recusou (RSS_HOOK_SECRET diferente de jb_rss_hook_secret no Vault?)', due && due.status); return json({ ok: false, error: 'denied' }, 403); }
+    const done = [];
+    for (const src of (await due.json()).slice(0, 5)) {
+        const { feed, error } = await readFeed(src.url);
+        const r = await rpc('rss_store_hook', { p_secret: secret, p_id: src.id, p_items: error ? [] : feed.items, p_title: feed ? feed.title : '', p_error: error.slice(0, 300) }).catch(() => null);
+        done.push({ id: src.id, ok: !!(r && r.ok) && !error });
+    }
+    return json({ ok: true, synced: done });
+}
+
 export async function onRequestPost({ request, env }) {
+    const hook = request.headers.get('X-JB-Hook');
+    if (hook !== null) {
+        if (!env.RSS_HOOK_SECRET) return json({ ok: false, error: 'not-configured' }, 503);
+        if (!sameSecret(hook, env.RSS_HOOK_SECRET)) { console.warn('JB rss: pedido automático sem o segredo certo (X-JB-Hook)'); return json({ ok: false, error: 'denied' }, 401); }
+        return cronSync(env, String(env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/$/, ''), env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_KEY);
+    }
     const auth = request.headers.get('Authorization') || '';
     if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(auth)) return json({ ok: false, error: 'Entre na sua conta.' }, 401);
     let body;
@@ -166,14 +208,7 @@ export async function onRequestPost({ request, env }) {
     if (!src) return json({ ok: false, error: 'Fonte não encontrada.' }, 404);
     if (src.status !== 'aprovada' || !src.active) return json({ ok: false, error: 'A fonte precisa estar aprovada por um administrador e ativa.' }, 409);
 
-    let feed, error = '';
-    try {
-        const r = await fetchFeed(src.url);
-        feed = parseFeed(r.text, r.url);
-        if (!feed.items.length) error = 'nenhum item reconhecido (o endereço é mesmo de um feed RSS/Atom?)';
-    } catch (e) {
-        error = e && e.name === 'AbortError' ? 'o feed demorou demais para responder' : String((e && e.message) || 'falha ao baixar o feed');
-    }
+    const { feed, error } = await readFeed(src.url);
     const store = await rpc('rss_store', { p_id: id, p_items: error ? [] : feed.items, p_title: feed ? feed.title : '', p_error: error.slice(0, 300) }).catch(() => null);
     if (!store || !store.ok) return json({ ok: false, error: 'O banco recusou a gravação.' }, 502);
     if (error) return json({ ok: false, error: 'Não foi possível ler o feed: ' + error + '.' }, 422);

@@ -1209,7 +1209,7 @@ JB.authReady.then(function () {
         'account.mfa.codes_generated': 'gerou códigos de recuperação do MFA', 'account.mfa.code_failed': 'errou um código de recuperação do MFA',
         'account.mfa.recovered_code': 'removeu o app autenticador com um código de recuperação', 'account.mfa.recovery_password_failed': 'errou a senha no pedido de recuperação do MFA',
         'account.mfa.recovery_approved': 'aprovou a recuperação do MFA de', 'account.mfa.recovery_rejected': 'recusou a recuperação do MFA de', 'site.ip_block': 'bloqueou a rede', 'site.ip_unblock': 'desbloqueou a rede',
-        'site.appearance': 'mudou a aparência do site', 'rss.create': 'cadastrou a fonte RSS', 'rss.approve': 'aprovou a fonte RSS', 'rss.revoke': 'revogou a fonte RSS',
+        'site.appearance': 'mudou a aparência do site', 'rss.create': 'cadastrou a fonte RSS', 'rss.sync': 'sincronizou a fonte RSS', 'rss.approve': 'aprovou a fonte RSS', 'rss.revoke': 'revogou a fonte RSS',
         'rss.on': 'ativou a fonte RSS', 'rss.off': 'desativou a fonte RSS', 'rss.delete': 'removeu a fonte RSS'
     };
 
