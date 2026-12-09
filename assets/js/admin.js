@@ -757,9 +757,9 @@ JB.authReady.then(function () {
             const r = await JB.Security.orphans();
             if (!r.ok) { info.textContent = r.error; return; }
             orphans = r.data || {};
-            const ni = (orphans.news_images || []).length, rf = (orphans.report_files || []).length;
-            info.textContent = ni + rf ? plural(ni, 'imagem', 'imagens') + ' de matérias e ' + plural(rf, 'anexo', 'anexos') + ' de denúncias sem uso.' : 'Nenhum arquivo sem uso.';
-            del.textContent = 'Apagar ' + plural(ni + rf, 'arquivo', 'arquivos'); del.hidden = !(ni + rf);
+            const ni = (orphans.news_images || []).length, rf = (orphans.report_files || []).length, av = (orphans.avatars || []).length, all = ni + rf + av;
+            info.textContent = all ? plural(ni, 'imagem', 'imagens') + ' de matérias, ' + plural(rf, 'anexo', 'anexos') + ' de denúncias e ' + plural(av, 'foto', 'fotos') + ' de perfil sem uso.' : 'Nenhum arquivo sem uso.';
+            del.textContent = 'Apagar ' + plural(all, 'arquivo', 'arquivos'); del.hidden = !all;
         });
         $('orphans-remove').addEventListener('click', async () => {
             const del = $('orphans-remove'), info = $('orphans-info');

@@ -199,7 +199,14 @@
     let googleCheck = null;
 
     /* ---------- Carga inicial (em paralelo) ---------- */
-    const toUser = (p, u) => ({ id: p.id, name: p.name, email: u.email, role: p.role, bio: p.bio, city: p.city, interests: p.interests || [], avatar: p.avatar || '', created: p.created_at, ageVerified: p.age_verified_at || null, badges: p.badges || [], notifyLive: !!p.notify_live });
+    // Foto de perfil (migração 20): o banco guarda o caminho no bucket "avatars" ("<id>/<arquivo>.jpg");
+    // o endereço público é montado aqui. Fotos antigas continuam como data URL.
+    const AVATAR_BUCKET = 'avatars';
+    const AVATAR_PATH = /^[0-9a-f-]{36}\/[A-Za-z0-9_-]{1,40}\.(jpg|png|webp)$/;
+    const avatarUrl = v => AVATAR_PATH.test(String(v || '')) ? cfg.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1/object/public/' + AVATAR_BUCKET + '/' + v : (v || '');
+    const avatarPath = url => { const pre = cfg.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1/object/public/' + AVATAR_BUCKET + '/'; const v = String(url || ''); return v.indexOf(pre) === 0 && AVATAR_PATH.test(v.slice(pre.length)) ? v.slice(pre.length) : null; };
+    const dataUrlBlob = d => { const [head, b64] = String(d).split(','); const bin = atob(b64); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: head.slice(5, head.indexOf(';')) }); };
+    const toUser = (p, u) => ({ id: p.id, name: p.name, email: u.email, role: p.role, bio: p.bio, city: p.city, interests: p.interests || [], avatar: avatarUrl(p.avatar), created: p.created_at, ageVerified: p.age_verified_at || null, badges: p.badges || [], notifyLive: !!p.notify_live });
     const toAuthor = a => ({ id: a.id, name: a.name, role: a.role, bio: a.bio, avatar: a.avatar || '', columnist: !!a.columnist, official: !!a.official, created: a.created_at });
 
     const PROFILE_COLS = 'id,name,role,bio,city,interests,avatar,created_at,age_verified_at';
@@ -518,7 +525,7 @@
 
     /* ---------- Membros: cargos (painel), equipe com selo e perfis públicos ---------- */
     // As regras da hierarquia ficam no banco (set_member_role / list_members); aqui só chamamos.
-    const toPublic = p => ({ id: p.id, name: p.name, role: p.role, bio: p.bio || '', avatar: p.avatar || '', created: p.created_at, badges: p.badges || [] });
+    const toPublic = p => ({ id: p.id, name: p.name, role: p.role, bio: p.bio || '', avatar: avatarUrl(p.avatar), created: p.created_at, badges: p.badges || [] });
     const roleError = e => {
         const m = (e && e.message) || '';
         if (e && (e.name === 'AuthRetryableFetchError' || e.name === 'AbortError' || /fetch|network/i.test(m))) return 'Falha de conexão. Verifique sua internet e tente novamente.';
@@ -750,9 +757,27 @@
             // Conta ainda não liberada (idade ou código do app autenticador pendente): o banco recusaria.
             if (!Auth.accountOk()) { notify('Conclua a verificação da sua conta (Segurança da conta) antes de editar o perfil.'); syncError('salvar o perfil'); return null; }
             Object.assign(C.me, row);
+            const oldFile = 'avatar' in row ? avatarPath(before.avatar) : null;
             // O RLS não dá erro quando recusa um update: só não altera nenhuma linha. Por isso confere o retorno.
             run(async () => {
+                // Foto nova (data URL do recorte): vai para o bucket "avatars" (migração 20) e o perfil guarda
+                // só o caminho. Sem o bucket (banco antigo) ou se o envio falhar, grava a data URL como antes.
+                let file = null;
+                if (/^data:image\/(jpeg|png|webp);base64,/.test(row.avatar || '')) {
+                    try {
+                        const blob = dataUrlBlob(row.avatar);   // sem fetch: a CSP não libera data: em connect-src
+                        const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
+                        const path = C.me.id + '/' + uuid().replace(/-/g, '').slice(0, 16) + '.' + ext;
+                        const up = await sb.storage.from(AVATAR_BUCKET).upload(path, blob, { contentType: blob.type, upsert: false });   // prazo de envio: fetchWithTimeout
+                        if (!up.error) { file = path; row.avatar = path; }
+                    } catch (e) { console.warn('Foto de perfil: envio ao Storage falhou; gravando no perfil', e); }
+                }
+                if ('avatar' in row && avatarPath(row.avatar)) row.avatar = avatarPath(row.avatar);   // endereço completo -> caminho
                 const r = await sb.from('profiles').update(row).eq('id', C.me.id).select('id');
+                if (!r.error && r.data && r.data.length) {
+                    if (file && C.me) C.me.avatar = avatarUrl(file);
+                    if (oldFile && oldFile !== file) sb.storage.from(AVATAR_BUCKET).remove([oldFile]).catch(() => { });   // limpeza
+                } else if (file) sb.storage.from(AVATAR_BUCKET).remove([file]).catch(() => { });
                 return !r.error && !(r.data && r.data.length) ? { error: new Error('perfil não atualizado (conta não liberada)') } : r;
             }, 'salvar o perfil', () => { if (C.me) Object.assign(C.me, before); });
             return C.me;
@@ -1163,7 +1188,7 @@
         // Apaga pela API do Storage (o banco só lista), em lotes de 100. { ok, removed }
         async removeOrphans(list) {
             let removed = 0, ok = true;
-            for (const [bucket, names] of [[BUCKET, (list && list.news_images) || []], [REPORT_BUCKET, (list && list.report_files) || []]]) {
+            for (const [bucket, names] of [[BUCKET, (list && list.news_images) || []], [REPORT_BUCKET, (list && list.report_files) || []], [AVATAR_BUCKET, (list && list.avatars) || []]]) {
                 for (let i = 0; i < names.length; i += 100) {
                     try {
                         const { data, error } = await sb.storage.from(bucket).remove(names.slice(i, i + 100));
