@@ -234,7 +234,7 @@ JB/
 - As fontes RSS são sincronizadas manualmente pelo painel (sem agendador).
 - O Web Analytics do Cloudflare deve ficar **desligado**: o script dele é bloqueado pela CSP do site.
 - Proteção contra senhas vazadas (HaveIBeenPwned) está desligada (o Security Advisor aponta; em alguns planos só existe no Pro).
-- `supabase-js` atualizado para a 2.120.0 em 05/12/2026 (antes 2.45.4). Testado sem contas reais; login, Google, MFA e recuperação ainda precisam do teste com contas reais no site publicado ([docs/07-Infraestrutura/Supabase-JS-Versao.md](docs/07-Infraestrutura/Supabase-JS-Versao.md)).
+- `supabase-js` atualizado para a 2.120.0 em 05/12/2026 (antes 2.45.4). Testado sem contas reais; login, Google, MFA e recuperação ainda precisam do teste com contas reais no site publicado.
 - **Push com o site fechado** só funciona depois de cadastrar as chaves VAPID e o segredo do gancho no Cloudflare e no Vault do Supabase ([docs/DEPLOY.md](docs/DEPLOY.md)); sem isso, os avisos aparecem só no sino do site. O endereço do Vault já foi corrigido; faltam `VAPID_PRIVATE_KEY` e `PUSH_HOOK_SECRET` no Cloudflare. A aba Segurança do painel mostra o que falta.
 - O futebol usa a chave pública de testes da TheSportsDB: classificação só com os primeiros colocados e limite de pedidos (o cache segura o uso normal). Uma chave própria vai em `THESPORTSDB_KEY`.
 - As cotações em tempo real precisam da chave gratuita da AwesomeAPI em `AWESOMEAPI_KEY` (a AwesomeAPI e o Banco Central recusam os IPs do Cloudflare). Sem ela, as moedas mostram valores diários de uma fonte de reserva, com aviso na página.
