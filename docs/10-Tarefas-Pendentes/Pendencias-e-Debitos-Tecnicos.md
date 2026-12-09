@@ -8,8 +8,10 @@ Origem: README ("Pendências e riscos conhecidos"), DEPLOY ("Limites conhecidos"
 
 ## Configuração / operação
 - [ ] SMTP próprio, Redirect URLs, template com `{{ .Token }}` (README: obrigatório para leitores reais) — ❓ estado atual.
-- [ ] Segredos do push: Vault ✅ (URL **corrigida** em 04/12/2026; antes era o endereço de exemplo), Cloudflare ❓ (`VAPID_PRIVATE_KEY`, `PUSH_HOOK_SECRET`; a Function respondia 503).
-- [ ] CAPTCHA de comentários/denúncias: cadastrar `TURNSTILE_SECRET` + `CAPTCHA_HOOK_SECRET` no Cloudflare **e** `jb_captcha_hook_secret` no Vault, juntos ([[CAPTCHA-Comentarios-e-Denuncias]]).
+- [x] Segredos do push: Vault ✅ (URL corrigida em 04/12/2026), Cloudflare ✅ (06/12/2026: o `PUSH_HOOK_SECRET` do deploy antigo dava 401; depois do redeploy, push entregue com o site fechado).
+- [x] CAPTCHA de comentários/denúncias: `TURNSTILE_SECRET` + `CAPTCHA_HOOK_SECRET` no Cloudflare e `jb_captcha_hook_secret` no Vault ([[CAPTCHA-Comentarios-e-Denuncias]]). 06/12/2026: o segredo do Cloudflare diferia do Vault (tudo recusado); o usuário gerou um novo, igualou os dois e publicou de novo; comentário real passou.
+- [ ] Aba Segurança: detectar segredo do Cloudflare ≠ Vault (`CAPTCHA_HOOK_SECRET` e `PUSH_HOOK_SECRET`; hoje só aparece no log da Function, em `net._http_response` e, no CAPTCHA, na mensagem ao leitor).
+- [ ] Commit + push das mudanças de 06/12/2026 (`verify.js`/`supabase-backend.js`: erro `config`; notas e DEPLOY).
 - [ ] Template **Magic Link** com `{{ .Token }}` para a recuperação do MFA por e-mail ([[Recuperacao-MFA-por-Email]]).
 - [ ] Desligar o **Web Analytics** do Cloudflare (decisão de 04/12/2026; o beacon é bloqueado pela CSP).
 - [ ] ⚠️ Site está em **lockdown** desde 02/12/2026 (ver [[Estado-Real-Supabase]]): confirmar se é intencional.
@@ -57,7 +59,7 @@ Origem: README ("Pendências e riscos conhecidos"), DEPLOY ("Limites conhecidos"
 
 ## Concluído em 04/12/2026 (plano `Fixes.md`)
 - [x] Logout que não funcionava (`Notifications` não importado em `layout.js`) — [[Layout-Cabecalho-Rodape]].
-- [x] Diagnóstico e correção do push (URL do Vault; diagnóstico `GET /api/push`; falhas no log) — falta só o Cloudflare.
+- [x] Diagnóstico e correção do push (URL do Vault; diagnóstico `GET /api/push`; falhas no log); Cloudflare conferido em 06/12/2026.
 - [x] Integrações RSS com aprovação obrigatória do administrador — [[Integracoes-RSS]].
 - [x] Visibilidade do JB Educa e painel de aparência (decorações, mensagem, agenda, prévia, restaurar) — [[Aparencia-do-Site]].
 - [x] Imagens institucionais novas (WebP) em Sobre, Denúncias e Institucional.

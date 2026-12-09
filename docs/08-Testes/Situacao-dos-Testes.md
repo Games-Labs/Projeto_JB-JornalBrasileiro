@@ -108,3 +108,8 @@ Chrome headless via CDP contra servidor local que aplica o `_headers` (CSP real)
 - Banco: função, tabela, colunas, gatilho e check novos presentes; `anon` sem acesso às funções/tabela novas; Security Advisor só com os avisos intencionais.
 - Varredura no site publicado: 44/44 limpas, ignorando dois scripts externos bloqueados pela CSP: o do antivírus da máquina de teste (Kaspersky) e o `beacon.min.js` do **Cloudflare Web Analytics**, que o Cloudflare está injetando (ver [[Cloudflare-Pages-e-Deploy]] e o `DEPLOY.md`: deixar desligado).
 - Falta: o checklist com contas reais ([[Checklist-de-Verificacao-Manual]]).
+
+## Diagnóstico de CAPTCHA e push no site publicado (06/12/2026)
+- **CAPTCHA**: logs do Supabase mostraram `captcha_grant` com 403 `sem permissão` em todas as tentativas e `captcha_passes` vazio. Ensaio revertido em `DO` (role `authenticated` + `request.jwt.claims`): com o segredo do Vault a liberação sai, com outro valor dá `sem permissão`, ou seja, o defeito estava no valor do Cloudflare. Depois de igualar os dois lados e publicar de novo, comentário real com passe concedido e usado (02:03 UTC).
+- **Push**: `net.http_post` para `/api/push` com o segredo do Vault e sem aparelhos → 200 `{"sent":0}`; com os 2 aparelhos inscritos (contas da equipe) → `sent: 2`, e o usuário confirmou que a notificação chegou com o site fechado.
+- `node --check` em `supabase-backend.js` e `functions/api/verify.js` (mensagem `config`). A resposta `config` em si **não** foi exercitada no site publicado.

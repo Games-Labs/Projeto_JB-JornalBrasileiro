@@ -920,7 +920,9 @@
                 const r = await fetchWithTimeout(JB.util.root() + 'api/verify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + at }, body: JSON.stringify({ action, token }) });
                 if (r.ok || [404, 405, 501].includes(r.status)) return { ok: true, skipped: !r.ok };
                 const b = await r.json().catch(() => ({}));
-                return { ok: false, error: b.error === 'rate' ? 'Muitas verificações seguidas. Aguarde alguns minutos e tente de novo.' : 'Não conseguimos confirmar que você não é um robô. Refaça a verificação e envie de novo.' };
+                return { ok: false, error: b.error === 'rate' ? 'Muitas verificações seguidas. Aguarde alguns minutos e tente de novo.'
+                    : b.error === 'config' ? 'A verificação anti-robô do site está com um problema de configuração (não é com você). Avise a redação e tente mais tarde.'
+                    : 'Não conseguimos confirmar que você não é um robô. Refaça a verificação e envie de novo.' };
             } catch (e) { console.warn('Verificação anti-robô sem resposta', e); return { ok: true, skipped: true }; }
             finally { if (widget) widget.reset(); }
         }

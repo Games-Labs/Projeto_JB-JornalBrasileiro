@@ -78,6 +78,7 @@ Faça nesta ordem: **publique o site novo primeiro** e só depois ligue o CAPTCH
    1. Gere um segredo aleatório: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
    2. No Cloudflare (**Settings → Variables and Secrets**, tipo *Secret*): **`TURNSTILE_SECRET`** (a mesma *Secret key* do Turnstile usada no Supabase) e **`CAPTCHA_HOOK_SECRET`** (o segredo do passo 1). Publique de novo.
    3. No Supabase, **SQL Editor**: `select vault.create_secret('<o mesmo valor de CAPTCHA_HOOK_SECRET>', 'jb_captcha_hook_secret');`
+   Os dois valores precisam ser **idênticos**: use o segredo do passo 1 (só letras, números, `-` e `_`; caracteres como `$`, `#`, `!` ou aspas costumam mudar ao colar) e cole sem espaços nem aspas. Variável trocada no Cloudflare só vale depois de **publicar de novo** (Deployments → Retry deployment). Para trocar um segredo que já existe no Vault: `select vault.update_secret((select id from vault.secrets where name = 'jb_captcha_hook_secret'), '<valor novo>');`. Se não baterem, todo comentário e denúncia é recusado e o leitor vê "problema de configuração"; o log da Function (**Functions → Real-time logs**) mostra `JB captcha: CAPTCHA_HOOK_SECRET diferente…`.
    Enquanto o segredo do Vault não existe, o banco não exige o CAPTCHA nesses envios. Com o Vault configurado e o Cloudflare **sem** as variáveis, comentários e denúncias são recusados: a aba **Segurança** do painel mostra o item "CAPTCHA em comentários e denúncias" em vermelho nesse caso.
 
 ### Criar o primeiro administrador/editor
@@ -133,7 +134,7 @@ O sino do site funciona sem nada disto. Para os avisos chegarem também com o si
 
 1. Gere um par de chaves VAPID (uma vez): `npx web-push generate-vapid-keys`. A **pública** vai em `VAPID_PUBLIC_KEY` no [`config.js`](../assets/js/config.js) (pode commitar). A **privada** nunca vai para o repositório.
 2. Invente um segredo longo e aleatório para o gancho (ex.: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`).
-3. No Cloudflare, **Settings → Variables and Secrets**, crie os *Secrets* **`VAPID_PRIVATE_KEY`** (a privada) e **`PUSH_HOOK_SECRET`** (o segredo do passo 2). Se trocar a chave pública, crie também **`VAPID_PUBLIC_KEY`**. Faça um novo deploy para valerem.
+3. No Cloudflare, **Settings → Variables and Secrets**, crie os *Secrets* **`VAPID_PRIVATE_KEY`** (a privada) e **`PUSH_HOOK_SECRET`** (o segredo do passo 2). Se trocar a chave pública, crie também **`VAPID_PUBLIC_KEY`**. Faça um novo deploy para valerem. `PUSH_HOOK_SECRET` e `jb_push_hook_secret` (passo 4) precisam ser **idênticos** (mesmo cuidado do CAPTCHA, seção 7); se não forem, o banco recebe **401** do `/api/push` (`select status_code, content from net._http_response order by created desc limit 5;`) e nenhum push sai, mesmo com o painel verde.
 4. No Supabase, **SQL Editor**, guarde no Vault o endereço e o mesmo segredo (não deixe os valores em arquivo):
    ```sql
    select vault.create_secret('https://SEU-SITE.pages.dev/api/push', 'jb_push_hook_url');

@@ -23,4 +23,6 @@ Modelo: `exemplosecret.env` → copiar para `.env` (ignorado). **Nenhum valor re
 | `SMTP_*` | painel Supabase | não | e-mails de auth |
 | `service_role` | **nunca usar** | — | ignora RLS |
 
+**Segredos dos dois lados** (`PUSH_HOOK_SECRET` ↔ `jb_push_hook_secret`, `CAPTCHA_HOOK_SECRET` ↔ `jb_captcha_hook_secret`): o valor tem de ser **idêntico**. Gere só com letras, números, `-` e `_` (`randomBytes(32).toString('base64url')`); cole sem espaço, quebra de linha ou aspas. Variável trocada no Cloudflare só vale num **deploy novo** (Deployments → Retry deployment); o endereço `xxxx.jornalbrasileiro.pages.dev` é um deploy fixo e guarda os valores antigos. O `GET` das Functions diz só se a variável **existe**, não se bate com o Vault: para isso, veja `net._http_response` (push: 401) e os logs de `captcha_grant` (CAPTCHA: 403 `sem permissão`). Caso real em 05-06/12/2026: [[CAPTCHA-Comentarios-e-Denuncias]], [[Notificacoes-e-Push]].
+
 ❓ Esta auditoria não confirmou quais desses segredos estão realmente cadastrados nos ambientes.

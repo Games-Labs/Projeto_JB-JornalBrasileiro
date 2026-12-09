@@ -32,3 +32,8 @@ Configurações de Auth do painel (SMTP, template com `{{ .Token }}`, Redirect U
 - Migração **12** aplicada (`jb_contas_moderacao_config`) depois de ensaio revertido (76/76). Conferido em seguida: `site_status` anon devolve `educa: true`, decoração e mensagem vazias; nenhum `jb_captcha_hook_secret` no Vault (CAPTCHA de comentários/denúncias **ainda não exigido**); lockdown **continua ligado** (desde 02/12).
 - Vault: `jb_push_hook_url` tinha o endereço de exemplo (as tentativas de push falharam com "Could not resolve hostname" no `pg_net`); **corrigido** para o endereço `/api/push` do site publicado. Segredos `VAPID_PRIVATE_KEY`/`PUSH_HOOK_SECRET` no Cloudflare continuam ❓ (a Function respondia 503).
 - Security Advisor depois da 12: nenhum achado novo além dos já listados.
+
+## Atualização 06/12/2026 (madrugada, UTC)
+- Vault: `jb_captcha_hook_secret` **trocado pelo usuário** (01:54 UTC) por um valor de 43 caracteres base64url; o anterior (45 caracteres, 2 especiais) não batia com o Cloudflare. `captcha_required()` = verdadeiro; primeiro passe concedido e usado às 02:03 UTC.
+- Push: `jb_push_hook_url` = `/api/push` do site publicado; `jb_push_hook_secret` com 43 caracteres. Até o redeploy, `/api/push` respondia 401; depois, 200 e push de teste com `sent: 2` (2 aparelhos FCM, contas da equipe).
+- Lockdown **desligado** (`site_locked()` = falso). 2 matérias seguidas; 0 contas com `notify_live`.

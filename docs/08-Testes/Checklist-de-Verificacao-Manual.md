@@ -24,7 +24,7 @@ Para visitante, leitor, jornalista, professor, coordenador, admin: ler publicada
 Cadastro <16 recusado; Google sem data → confirmação de idade; MFA obrigatório para equipe; recuperação por código e por link; troca de senha encerra outras sessões.
 
 ## Depois da migração 12 (site publicado, contas reais)
-1. **Segredos**: `GET /api/push` e `GET /api/verify` devolvem `configured: true`; aba Segurança com "Notificações push" e "CAPTCHA em comentários e denúncias" verdes.
+1. **Segredos**: `GET /api/push` e `GET /api/verify` devolvem `configured: true`; aba Segurança com "Notificações push" e "CAPTCHA em comentários e denúncias" verdes. Isso **não** prova que os valores batem com o Vault: comente uma vez (deve aparecer um passe em `captcha_passes`) e veja `net._http_response` depois de uma notificação (200, não 401).
 2. **Push**: seguir uma matéria em outro aparelho, atualizar a matéria e receber o aviso com o site fechado; conferir o log `JB push:` sem falhas.
 3. **Dispositivos**: entrar em dois navegadores; em um, "Desconectar" o outro; no outro, uma ação da equipe passa a ser recusada.
 4. **Recuperação do MFA**: template Magic Link com `{{ .Token }}`; pedir o código, registrar o pedido, ver o aviso no sino; entrar com o app **cancela**; repetir e concluir depois de 24 h (o fator some e as outras sessões caem).

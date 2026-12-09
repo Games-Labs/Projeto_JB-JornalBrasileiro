@@ -9,7 +9,7 @@ A auditoria começou **estática** (repositório) e em 04/12/2026 foi complement
 ## Não verificado (ambiente)
 - ✅ ~~Migrações aplicadas e dados~~: verificado ([[Estado-Real-Supabase]]).
 - Configuração de Auth do painel Supabase (SMTP, templates, CAPTCHA, Google, rate limits): sem ferramenta de leitura disponível. (Advisors ✅ lidos; MFA ✅: admin e coordenador têm fator verificado.)
-- Segredos do **Cloudflare** (`VAPID_PRIVATE_KEY`, `PUSH_HOOK_SECRET`); push de ponta a ponta. ✅ Vault tem os 2 segredos e há 2 aparelhos inscritos.
+- ~~Segredos do **Cloudflare** (`VAPID_PRIVATE_KEY`, `PUSH_HOOK_SECRET`); push de ponta a ponta.~~ ✅ 06/12/2026: segredos iguais ao Vault, push de teste entregue com o site fechado.
 - Cotações (05/12/2026): reservas conferidas de dentro do Cloudflare com um worker temporário; falta conferir `/api/ext?src=rates|ptax` no site publicado depois do deploy e se `AWESOMEAPI_KEY` foi cadastrada (sem ela a PTAX fica indisponível: o BC responde 403 ao Cloudflare).
 - URL de produção e se `docs/`/`supabase/` estão acessíveis publicamente (o conector Cloudflare lista só Workers; não vê Pages).
 - Se os cabeçalhos de `_headers` chegam às respostas das Functions.

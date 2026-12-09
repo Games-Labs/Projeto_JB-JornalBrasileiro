@@ -28,3 +28,5 @@ tags: [pendencias, auditoria]
 | 19 | [[Recuperacao-de-Senha]]: link de recuperação "fluxo implícito" | desde 05/12/2026 o cliente usa PKCE (`?code=`) | **corrigido** |
 | 20 | [[Papeis-e-Permissoes]]/[[Politicas-RLS-e-Privilegios]]: professor "lê tudo" como pendência 🟡 | decisão tomada: migração 16 (🔲 aplicar) | **atualizado** |
 | 21 | [[Cloudflare-Pages-e-Deploy]]: branch de produção `main` | o site publicado serve os arquivos do commit `5fdc1a8` da `forkv2online` (`main` 14 commits atrás) | **corrigido** (05/12/2026; confirmar no painel do Cloudflare) |
+| 22 | [[Segredos-e-Variaveis]]/DEPLOY: `configured: true` no `GET` e item verde na aba Segurança = segredo pronto | o `GET` só diz que a variável existe; em 05/12/2026 as duas existiam e não batiam com o Vault (CAPTCHA e push recusados) | **corrigido** nas notas e no DEPLOY |
+

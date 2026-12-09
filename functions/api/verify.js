@@ -70,6 +70,12 @@ export async function onRequestPost({ request, env }) {
         const req = await fetch(base + '/rest/v1/rpc/captcha_required', { method: 'POST', headers: { apikey: key, Authorization: auth, 'Content-Type': 'application/json' }, body: '{}' })
             .then(x => x.ok ? x.json() : null).catch(() => null);
         if (req === false) return json({ ok: true, skipped: true });
+        // 'sem permissão' com o token da conta válido (token vencido dá 401) = CAPTCHA_HOOK_SECRET daqui
+        // diferente do jb_captcha_hook_secret do Vault (ou deploy feito antes de trocar o valor)
+        if (r.status === 403 && /sem permiss/.test(t)) {
+            console.error('JB captcha: CAPTCHA_HOOK_SECRET diferente de jb_captcha_hook_secret no Vault (ver docs/DEPLOY.md, passo 7)');
+            return json({ ok: false, error: 'config' }, 500);
+        }
         return json({ ok: false, error: /muitas/.test(t) ? 'rate' : 'denied' }, r.status === 401 ? 401 : 403);
     } catch (e) {
         console.warn('Supabase sem resposta', e);

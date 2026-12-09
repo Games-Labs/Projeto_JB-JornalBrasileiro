@@ -193,41 +193,6 @@ JB/
 > Senhas **nunca** são guardadas no navegador. No modo Supabase, dados antigos do modo de demonstração (contas, sessão, denúncias) são apagados do navegador na primeira visita.
 > No **modo de demonstração local** tudo fica no `localStorage` (`jb_news`, `jb_authors`, `jb_versions`, `jb_users`, `jb_session`, `jb_reports`, `jb_comments`, `jb_views`, `jb_newsletter`...), com login **simulado** (hash simples, sem segurança real). Para reiniciar, limpe o armazenamento do site.
 
-## 🔎 Relatório de auditoria (novembro de 2026)
-
-Auditoria técnica de carregamento, segurança, armazenamento, desempenho, compatibilidade com celulares e recuperação de senha, feita sobre o projeto já funcional (sem reconstruí-lo).
-
-### Resultado medido
-
-| Situação | Antes | Depois |
-|---|---|---|
-| Cabeçalho e rodapé aparecem (rede normal) | 0,75 – 1,6 s | 10 – 100 ms |
-| Supabase sem responder | página **sem cabeçalho, rodapé nem conteúdo**, indefinidamente (inclusive no login) | cabeçalho na hora; aviso de erro com "Tentar de novo" em 15 s |
-| Supabase fora do ar | "Nenhuma notícia publicada" (falso) | aviso de falha de conexão |
-| Avisos de desempenho do Supabase | 8 | 0 |
-
-### Problemas encontrados
-
-| # | Problema | Onde | Gravidade |
-|---|---|---|---|
-| 1 | Cabeçalho, rodapé e conteúdo só apareciam depois de **todos** os dados chegarem | `layout.js` | Alta |
-| 2 | Requisições sem tempo limite: com rede ruim, a página ficava em branco para sempre | `supabase-backend.js` | Alta |
-| 3 | Denúncia, perfil e painel diziam "salvo" mesmo quando o servidor recusava (a denúncia podia se perder) | backend e páginas | Alta |
-| 4 | Login, cadastro e denúncia enviados antes do JavaScript carregar iam pela URL (senha ou relato visíveis no endereço) | `auth.js`, `denuncias.js` | Alta |
-| 5 | Celular: o menu do usuário abria para fora da tela (itens cortados, "Sair" invisível) | `layout.js`, `style.css` | Alta |
-| 6 | Celular: busca do menu espremida pela metade; no iPhone, tocar na busca ou na newsletter dava zoom na página (fonte < 16 px) | `style.css` | Média |
-| 7 | Celular (320 px): o segundo botão de menu caía para outra linha; o aviso de cookies cobria os formulários | `style.css`, `layout.js` | Baixa |
-| 8 | Visitantes e usuários tinham **todos** os privilégios nas tabelas (inclusive TRUNCATE, que o RLS não filtra) | banco | Média |
-| 9 | O cliente podia escolher a data de comentários e denúncias; usuário logado podia comentar com o nome de outra pessoa | banco | Média |
-| 10 | Anexo de denúncia sem limite de tamanho | banco | Média |
-| 11 | Imagens das notícias salvas como texto (data URL) no banco e baixadas em todas as páginas; todos os comentários do site também | backend | Média |
-| 12 | Textos de Termos, Privacidade (LGPD), cadastro, denúncia, comentários, Minha Central, perfil e painel diziam que os dados ficavam só no navegador | 9 arquivos | Média |
-| 13 | Dados antigos do modo local (contas com hash fraco, sessão, denúncias) continuavam no navegador | navegador | Média |
-| 14 | Sem Content-Security-Policy; link de confirmação de cadastro sem endereço de retorno; newsletter revelava quem já era inscrito | `_headers`, backend | Média / Baixa |
-| 15 | Políticas RLS reavaliadas linha a linha e chaves estrangeiras sem índice | banco | Baixa |
-
-Não foram encontradas falhas de XSS (todo HTML dinâmico passa por `JB.util.esc`) nem chaves secretas no código: o navegador usa só a chave pública, e a proteção real está no RLS.
-
 ### Correções e melhorias
 
 - **Carregamento:** cabeçalho, rodapé e cookies são montados imediatamente; só a área do usuário e o ticker esperam dados. Consultas em paralelo, comentários/denúncias/newsletter baixados apenas na página que os usa, tempo limite em todas as requisições e estados padronizados de "Carregando…" e de erro.
