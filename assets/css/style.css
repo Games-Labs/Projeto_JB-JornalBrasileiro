@@ -811,6 +811,23 @@ a.stat-card:hover, a.stat-card:focus-visible { border-color: var(--jb-accent); }
 @media (prefers-reduced-motion: reduce) {
     .jb-spinner { animation-duration: 2.4s; }
 }
+/* Skeletons (09/12/2026): o formato do conteúdo aparece antes dos dados. Só blocos neutros com a cor
+   das linhas do tema; o texto "Carregando…" continua para leitores de tela (role="status"). */
+.jb-skeleton { display: grid; gap: 1.5rem; padding: 4px 0 12px; }
+.jb-skeleton-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.jb-skel-card { display: grid; gap: 10px; }
+.jb-skel { display: block; border-radius: var(--jb-radius-sm); background: color-mix(in srgb, var(--jb-rule) 70%, transparent); animation: jbSkel 1.6s ease-in-out infinite; }
+.jb-skel-img { aspect-ratio: 16 / 9; border-radius: var(--jb-radius-md); }
+.jb-skel-line { height: .9rem; }
+.jb-skel-title { height: 1.35rem; width: 85%; }
+.jb-skel-short { width: 55%; }
+.jb-skel-lead { display: grid; gap: 14px; }
+.jb-skel-lead .jb-skel-img { aspect-ratio: 21 / 9; }
+.jb-skel-lead .jb-skel-title { height: 2rem; }
+@keyframes jbSkel { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .jb-skel { animation: none; } }
+:root[data-motion="reduce"] .jb-skel { animation: none; }
+:root[data-contrast="high"] .jb-skel { background: transparent; border: 1px solid var(--jb-rule-strong); }
 .jb-toast { position: fixed; right: 1rem; bottom: 1rem; z-index: 2000; max-width: 22rem; margin: 0; }
 .role-note { font-size: .92rem; padding: 10px 14px; border-left: 3px solid var(--jb-accent); background: var(--jb-card); border-radius: 0 var(--jb-radius-sm) var(--jb-radius-sm) 0; }
 
@@ -1356,6 +1373,7 @@ html.reading-mode .lead-img { max-height: 380px; }
     .about-hero { background-image: linear-gradient(color-mix(in srgb, var(--jb-bar) 88%, transparent), color-mix(in srgb, var(--jb-bar) 88%, transparent)), url('../img/institucional/redacao-960.webp'); }
 }
 .about-gallery img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.about-gallery .about-wide { aspect-ratio: 21 / 9; }   /* fachada em faixa larga acima das duas fotos */
 .about-gallery figcaption { font-size: .86rem; color: var(--jb-muted); margin-top: 8px; }
 .about-kicker { font-size: var(--jb-fs-kicker); font-weight: 800; letter-spacing: var(--jb-track-kicker); text-transform: uppercase; color: var(--jb-on-bar-muted); margin-bottom: 8px; }
 .about-title { color: var(--jb-on-bar); font-size: clamp(2rem, 6vw, 3.6rem); font-weight: 800; line-height: 1.05; max-width: 16ch; margin-bottom: 16px; }
