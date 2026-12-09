@@ -171,19 +171,19 @@
         '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + s[2] + '</svg></a></li>').join('') + '</ul>';
     function footer() {
         return '<footer class="site-footer"><div class="container"><div class="row g-4">' +
-            '<div class="col-lg-4 footer-brand"><div class="logo-sigla">JB</div><h3>Jornal Brasileiro</h3><p>Compromisso com o jornalismo independente, investigativo e pautado pelo interesse público.</p>' +
+            '<div class="col-lg-4 footer-brand"><div class="logo-sigla">JB</div><p class="footer-brand-name">Jornal Brasileiro</p><p>Compromisso com o jornalismo independente, investigativo e pautado pelo interesse público.</p>' +
             '<form id="newsletterForm" class="mt-3"><label class="form-label small" for="nlEmail">Newsletter</label><div class="input-group input-group-sm"><input type="email" id="nlEmail" class="form-control" placeholder="seu@email.com" required><button class="btn btn-primary" type="submit">Assinar</button></div><div class="mt-2" id="nlCaptcha" data-captcha data-action="newsletter" hidden></div><div class="small mt-1" id="nlMsg" role="status"></div></form>' + socialLinks() + '</div>' +
-            '<div class="col-6 col-lg-2"><h4>Seções</h4><ul class="footer-links">' + SECTIONS.concat([['pages/educa.html', 'JB Educa']], SERVICES).map(s => '<li><a href="' + R + s[0] + '">' + s[1] + '</a></li>').join('') + '</ul></div>' +
-            '<div class="col-6 col-lg-2"><h4>Institucional</h4><ul class="footer-links">' +
+            '<div class="col-6 col-lg-2"><h2 class="footer-heading">Seções</h2><ul class="footer-links">' + SECTIONS.concat([['pages/educa.html', 'JB Educa']], SERVICES).map(s => '<li><a href="' + R + s[0] + '">' + s[1] + '</a></li>').join('') + '</ul></div>' +
+            '<div class="col-6 col-lg-2"><h2 class="footer-heading">Institucional</h2><ul class="footer-links">' +
             '<li><a href="' + R + 'pages/sobre.html">Sobre o JB</a></li>' +
             '<li><a href="' + R + 'pages/institucional.html#quem-somos">Quem Somos</a></li><li><a href="' + R + 'pages/institucional.html#expediente">Expediente</a></li><li><a href="' + R + 'pages/institucional.html#contato">Fale com a Redação</a></li>' +
             '<li><a href="' + R + 'pages/central.html">Minha Central</a></li><li><a href="' + R + 'pages/admin.html">Acesso Editorial</a></li>' +
             (JB.mode === 'supabase' ? '<li><a href="' + R + 'rss.xml">Feed RSS</a></li>' : '') + '</ul></div>' +
-            '<div class="col-6 col-lg-2"><h4>Transparência &amp; Legal</h4><ul class="footer-links">' +
+            '<div class="col-6 col-lg-2"><h2 class="footer-heading">Transparência &amp; Legal</h2><ul class="footer-links">' +
             '<li><a href="' + R + 'pages/institucional.html#politica-editorial">Política Editorial</a></li><li><a href="' + R + 'pages/institucional.html#correcoes">Política de Correções</a></li><li><a href="' + R + 'pages/institucional.html#metodologia">Transparência e Metodologia</a></li>' +
             '<li><a href="' + R + 'pages/institucional.html#termos">Termos de Uso</a></li><li><a href="' + R + 'pages/institucional.html#privacidade">Privacidade (LGPD)</a></li>' +
             '<li><button type="button" data-open-cookies>Preferências de Cookies</button></li></ul></div>' +
-            '<div class="col-12 col-sm-6 col-lg-2 footer-address"><h4>Redação Central</h4><p>Av. da Imprensa Nacional, 1450 — Sala 802<br>Centro, Brasília - DF<br>CEP 70000-000</p><p><strong>Contato:</strong><br>redacao@jornalbrasileiro.com.br</p></div>' +
+            '<div class="col-12 col-sm-6 col-lg-2 footer-address"><h2 class="footer-heading">Redação Central</h2><p>Av. da Imprensa Nacional, 1450 — Sala 802<br>Centro, Brasília - DF<br>CEP 70000-000</p><p><strong>Contato:</strong><br>redacao@jornalbrasileiro.com.br</p></div>' +
             '</div><div class="footer-a11y"><span>Acessibilidade:</span>' + a11yControls() + '</div></div><div class="footer-bottom">' +
             (JB.mode === 'local' ? '<p class="mb-1 local-mode-note"><strong>Modo de demonstração local:</strong> sem conexão com o banco de dados; contas, notícias e denúncias ficam apenas neste navegador e o login é simulado.</p>' : '') +
             '<p class="mb-0">&copy; 2026 Jornal Brasileiro (JB) — Projeto acadêmico sem fins comerciais. Conteúdo fictício. Desenvolvido por GamesYutuber.</p></div></footer>';

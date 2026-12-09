@@ -12,7 +12,7 @@ JB.ready.then(async function () {
     const id = new URLSearchParams(location.search).get('id') || '';
     const p = id ? await Members.profile(id) : null;
     if (p === undefined) { box.innerHTML = util.errorHTML('Não foi possível carregar este perfil agora.'); return; }
-    if (!p) { box.innerHTML = '<div class="alert alert-warning">Perfil não encontrado. <a href="autor.html">Ver a equipe do JB</a>.</div>'; return; }
+    if (!p) { box.innerHTML = '<h1 class="page-title">Perfil não encontrado</h1><div class="alert alert-warning"><a href="autor.html">Ver a equipe do JB</a>.</div>'; return; }
 
     document.title = p.name + ' — Jornal Brasileiro (JB)';
     const staff = util.isStaffRole(p.role);

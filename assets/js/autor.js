@@ -22,7 +22,7 @@ JB.ready.then(function () {
             Members.loadStaff().then(() => {
                 const s = Members.staffByName(name);
                 if (s) location.replace(util.profileUrl(s.id));
-                else box.innerHTML = '<div class="alert alert-warning">Autor não encontrado. <a href="autor.html">Ver a equipe</a>.</div>';
+                else box.innerHTML = '<h1 class="page-title">Autor não encontrado</h1><div class="alert alert-warning"><a href="autor.html">Ver a equipe</a>.</div>';
             });
             return;
         }

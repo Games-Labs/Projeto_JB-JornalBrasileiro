@@ -16,7 +16,7 @@ JB.ready.then(function () {
         const setPageParam = p => { const u = new URL(location.href); p > 1 ? u.searchParams.set('p', p) : u.searchParams.delete('p'); history.replaceState(null, '', u); };
         const t = Tags.get(slug);
         const list = News.byTag(slug);
-        if (!t && !list.length) { box.innerHTML = '<div class="alert alert-warning">Tag não encontrada. <a href="tag.html">Ver todas as tags</a>.</div>'; return; }
+        if (!t && !list.length) { box.innerHTML = '<h1 class="page-title">Tag não encontrada</h1><div class="alert alert-warning"><a href="tag.html">Ver todas as tags</a>.</div>'; return; }
         const name = t ? t.name : slug;
         document.title = '#' + name + ' — Jornal Brasileiro (JB)';
         // Tags que aparecem junto com esta nas mesmas matérias

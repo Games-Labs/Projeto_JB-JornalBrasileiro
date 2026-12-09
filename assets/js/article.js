@@ -16,7 +16,7 @@ JB.ready.then(function () {
 
     // Matéria inexistente, ou ainda não publicada e o visitante não é da redação
     if (!n || (preview && !Auth.isStaff())) {
-        box.innerHTML = '<div class="alert alert-warning">Matéria não encontrada. <a href="noticias.html">Ver todas as notícias</a>.</div>';
+        box.innerHTML = '<h1 class="page-title">Matéria não encontrada</h1><div class="alert alert-warning">O endereço pode estar errado ou a matéria saiu do ar. <a href="noticias.html">Ver todas as notícias</a>.</div>';
         return;
     }
     if (!preview) { JB.Views.hit(n.id); History.add(n.id); }
