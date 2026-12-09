@@ -1578,7 +1578,8 @@
     // CAPTCHA (Cloudflare Turnstile): só existe no modo Supabase (supabase-backend.js). Aqui não faz nada.
     const Captcha = { enabled: false, mount() { return { token: () => Promise.resolve(''), reset() { } }; }, pass: () => Promise.resolve({ ok: true, skipped: true }) };
     // Central de Segurança do painel: só no modo Supabase.
-    const Security = { overview: () => Promise.resolve(null), audit: () => Promise.resolve(null) };
+    const Security = { overview: () => Promise.resolve(null), audit: () => Promise.resolve(null),
+        orphans: () => Promise.resolve({ ok: false, error: 'Disponível só no site publicado (Supabase).' }), removeOrphans: () => Promise.resolve({ ok: false, removed: 0 }) };
     // Sessões, banimentos e integrações RSS dependem do banco (Supabase): no modo local só a leitura
     // da lista de contas funciona (para conferir a tela); as ações respondem com este aviso.
     const ONLY_REMOTE = { ok: false, error: 'Disponível só no site publicado (Supabase).' };

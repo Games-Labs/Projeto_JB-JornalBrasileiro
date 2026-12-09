@@ -76,6 +76,12 @@
                                 <p class="small text-muted mb-2">Obrigatória para jornalistas, professores, coordenadores e administradores: sem ela o banco recusa qualquer ação da redação.</p>
                                 <div id="sec-staff"></div>
                             </div>
+                            <div class="panel-box mt-3">
+                                <h2 class="h5 mb-2">Arquivos sem uso</h2>
+                                <p class="small text-muted mb-2">Imagens e anexos de denúncia enviados há mais de um dia que nenhuma matéria, versão, autor, perfil ou denúncia usa (envios cancelados, imagens trocadas). Apagar libera espaço e não afeta nada publicado.</p>
+                                <div class="small mb-2" id="orphans-info" role="status"></div>
+                                <div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-sm btn-outline-dark" id="orphans-find">Procurar arquivos sem uso</button><button type="button" class="btn btn-sm btn-danger" id="orphans-remove" hidden>Apagar</button></div>
+                            </div>
                         </div>
                         <div class="col-lg-7">
                             <div class="panel-box">
@@ -87,7 +93,7 @@
                                         <option value="badge">Selos</option><option value="tag">Tags</option><option value="site">Site (lockdown, aparência, redes)</option><option value="rss">Integrações RSS</option>
                                     </select>
                                 </div>
-                                <p class="small text-muted">Gravada pelo próprio banco de dados (gatilhos): ninguém consegue editar ou apagar um registro pelo site.</p>
+                                <p class="small text-muted">Gravada pelo próprio banco de dados (gatilhos): ninguém consegue editar ou apagar um registro pelo site. O banco guarda os registros por um ano (tentativas erradas de código de recuperação, por 90 dias).</p>
                                 <div id="audit-rows"></div>
                                 <button type="button" class="btn btn-sm btn-outline-dark mt-2" id="audit-more" hidden>Carregar mais</button>
                             </div>

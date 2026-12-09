@@ -68,8 +68,23 @@ async function vapidHeader(endpoint, publicKey, privateKey, subject) {
 }
 
 // GET /api/push: diagnóstico para o painel (aba Segurança). Diz só SE os segredos existem, nunca o valor.
-export function onRequestGet({ env }) {
-    return json({ configured: !!(env && env.PUSH_HOOK_SECRET && env.VAPID_PRIVATE_KEY), vapid: !!(env && env.VAPID_PRIVATE_KEY), hook: !!(env && env.PUSH_HOOK_SECRET) });
+// matches (migração 19): o PUSH_HOOK_SECRET daqui é igual ao jb_push_hook_secret do Vault? true/false;
+// null = sem segredo válido no Vault ou sem resposta do banco. O painel mostra a diferença.
+export async function onRequestGet({ env }) {
+    const hook = env && env.PUSH_HOOK_SECRET;
+    return json({ configured: !!(hook && env.VAPID_PRIVATE_KEY), vapid: !!(env && env.VAPID_PRIVATE_KEY), hook: !!hook,
+                  matches: hook ? await secretMatches(env, 'push', hook) : null });
+}
+
+async function secretMatches(env, kind, secret) {
+    const base = String((env && env.SUPABASE_URL) || DEFAULT_SUPABASE_URL).replace(/\/$/, '');
+    const key = (env && env.SUPABASE_ANON_KEY) || DEFAULT_SUPABASE_KEY;
+    try {
+        const r = await fetch(base + '/rest/v1/rpc/hook_secret_matches', { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_kind: kind, p_secret: secret }) });
+        if (!r.ok) return null;   // banco sem a migração 19 ou limite de consultas
+        const v = await r.json();
+        return typeof v === 'boolean' ? v : null;
+    } catch (e) { return null; }
 }
 
 export async function onRequestPost({ request, env }) {

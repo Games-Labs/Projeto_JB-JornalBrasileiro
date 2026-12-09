@@ -23,7 +23,7 @@
     const isPublished = JB.util.isPublished;
     const guestFavs = { all: Favs.all, has: Favs.has, toggle: Favs.toggle, ids: Favs.ids, clear: Favs.clear };
     const BUCKET = 'news-images';
-    const NEWS_COLS_V8 = 'id,category,title,subtitle,image,author,body,status,featured,date,kind,verdict,live,sources,corrections,updates,timeline,people,chart,updated_at,created_by';
+    const NEWS_COLS_V8 = 'id,category,title,subtitle,image,author,body,status,featured,date,kind,verdict,live,sources,corrections,updates,timeline,people,chart,updated_at';
     const COMMENT_COLS_V8 = 'id,news_id,user_id,name,text,date';
     // Colunas da migração supabase/09_editor_video_comentarios.sql (news.video, comments.edited_at).
     // Se o site novo for publicado antes da migração, o banco responde 42703 (coluna inexistente):
@@ -32,11 +32,13 @@
     // reports.attachments): mesma ideia, um nível a mais. schema.x = quantos níveis de colunas novas o banco tem.
     // news 3 = com as colunas da migração 11 (division, edit_credits, tags, badges)
     const schema = { news: 3, comments: 1, authors: 1, reports: 1 };
-    const newsCols = () => NEWS_COLS_V8 + (schema.news >= 1 ? ',video' : '') + (schema.news >= 2 ? ',coauthors,editors' : '') + (schema.news >= 3 ? ',division,edit_credits,tags,badges' : '');
+    // created_by e editors (UUIDs da equipe) não vêm no select público (migração 19): a equipe recebe
+    // as duas colunas por news_staff_meta() depois do login (loadStaffMeta).
+    const newsCols = () => NEWS_COLS_V8 + (schema.news >= 1 ? ',video' : '') + (schema.news >= 2 ? ',coauthors' : '') + (schema.news >= 3 ? ',division,edit_credits,tags,badges' : '');
     const commentCols = () => schema.comments ? COMMENT_COLS_V8 + ',edited_at' : COMMENT_COLS_V8;
     const AUTHOR_COLS_V9 = 'id,name,role,bio,avatar,columnist,created_at';
     const authorCols = () => schema.authors ? AUTHOR_COLS_V9 + ',official' : AUTHOR_COLS_V9;
-    const REPORT_COLS_V9 = 'id,subject,story,anonymous,name,email,attachment,date';
+    const REPORT_COLS_V9 = 'id,subject,story,anonymous,name,email,date';   // reports.attachment (legado) saiu na migração 19
     const reportCols = () => schema.reports ? REPORT_COLS_V9 + ',attachments' : REPORT_COLS_V9;
     async function compat(key, build) {
         let r = await build();
@@ -292,8 +294,9 @@
         async refresh(id) {
             const row = await get(() => compat('news', () => sb.from('news').select(newsCols()).eq('id', id).maybeSingle()), undefined);
             if (row === undefined) return false;
+            const old = News.get(id);   // autoria e colaboradores (só a equipe tem; não vêm no select)
             C.news = C.news.filter(x => x.id !== id);
-            if (row) C.news.push(JB.util.withDefaults(row));
+            if (row) C.news.push(JB.util.withDefaults(Object.assign(old && old.created_by ? { created_by: old.created_by, editors: old.editors || [] } : {}, row)));
             return true;
         },
         remove(id) {
@@ -445,7 +448,7 @@
         // null = sem conta liberada (o banco recusaria)
         add(r) {
             if (!C.me || !Auth.accountOk()) return null;
-            const row = { id: uuid(), subject: r.subject, story: r.story, anonymous: !!r.anonymous, name: r.name || '', email: r.email || '', attachment: r.attachment || null };
+            const row = { id: uuid(), subject: r.subject, story: r.story, anonymous: !!r.anonymous, name: r.name || '', email: r.email || '' };
             const files = (r.attachments || []).map(a => ({ path: a.path, name: a.name, size: a.size, type: a.type }));
             if (files.length) row.attachments = files;
             if (Auth.isEditor()) C.reports.push(Object.assign({ date: nowIso(), attachments: [] }, row));
@@ -492,13 +495,22 @@
             try { const { count, error } = await sb.from('newsletter').select('email', { count: 'exact', head: true }); if (error) throw error; C.newsletter = count || 0; return true; } catch (e) { console.error(e); return false; }
         },
         count() { return C.newsletter; },
-        async add(email) {
+        // widget = JB.Captcha.mount(...) do rodapé. Com o CAPTCHA no servidor (migração 19) a inscrição
+        // passa pela Function /api/verify; sem ela (ou sem o segredo no Vault) grava direto, e o banco decide.
+        async add(email, widget) {
             email = email.trim().toLowerCase();
             if (!sb) return null;
+            if (JB.Captcha && JB.Captcha.enabled && widget) {
+                const v = await JB.Captcha.newsletter(email, widget);
+                if (!v.ok) return v.error;
+                if (v.done) return true;
+            }
             try {
                 const { error } = await sb.from('newsletter').insert({ email });
                 // E-mail já inscrito também conta como sucesso: a resposta não revela quem já assina.
                 if (!error || error.code === '23505') { if (!error) C.newsletter++; return true; }
+                if (error.code === '54000') return 'Muitas inscrições seguidas. Tente de novo mais tarde.';
+                if (/captcha/i.test(error.message || '')) return 'Confirme a verificação anti-robô e envie de novo.';
                 console.error(error); return null;
             } catch (e) { console.error(e); return null; }
         }
@@ -925,6 +937,23 @@
                     : 'Não conseguimos confirmar que você não é um robô. Refaça a verificação e envie de novo.' };
             } catch (e) { console.warn('Verificação anti-robô sem resposta', e); return { ok: true, skipped: true }; }
             finally { if (widget) widget.reset(); }
+        },
+        // Newsletter (migração 19): sem conta. done = a Function já inscreveu; skipped = o navegador grava direto.
+        async newsletter(email, widget) {
+            if (!SITE_KEY || !sb) return { ok: true, skipped: true };
+            const token = widget ? await widget.token() : '';
+            if (!token) return { ok: false, error: 'Aguarde a verificação anti-robô terminar (ou recarregue a página) e envie de novo.' };
+            try {
+                const r = await fetchWithTimeout(JB.util.root() + 'api/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'newsletter', token, email }) });
+                if ([404, 405, 501].includes(r.status)) return { ok: true, skipped: true };
+                const b = await r.json().catch(() => ({}));
+                if (r.ok) return { ok: true, done: !!b.done, skipped: !!b.skipped };
+                return { ok: false, error: b.error === 'rate' ? 'Muitas inscrições seguidas. Tente de novo mais tarde.'
+                    : b.error === 'email' ? 'Confira o endereço de e-mail.'
+                    : b.error === 'config' ? 'A verificação anti-robô do site está com um problema de configuração (não é com você). Tente mais tarde.'
+                    : 'Não conseguimos confirmar que você não é um robô. Refaça a verificação e envie de novo.' };
+            } catch (e) { console.warn('Verificação anti-robô sem resposta', e); return { ok: true, skipped: true }; }
+            finally { if (widget) widget.reset(); }
         }
     };
 
@@ -1129,6 +1158,21 @@
     /* ---------- Central de Segurança (painel: coordenador e admin) ---------- */
     JB.Security = {
         overview: () => get(() => sb.rpc('security_overview'), null),
+        // Arquivos sem referência há mais de 1 dia (migração 19). { ok, data: { news_images: [], report_files: [] } }
+        orphans: () => call('storage_orphans', {}, 'Não foi possível procurar os arquivos agora.'),
+        // Apaga pela API do Storage (o banco só lista), em lotes de 100. { ok, removed }
+        async removeOrphans(list) {
+            let removed = 0, ok = true;
+            for (const [bucket, names] of [[BUCKET, (list && list.news_images) || []], [REPORT_BUCKET, (list && list.report_files) || []]]) {
+                for (let i = 0; i < names.length; i += 100) {
+                    try {
+                        const { data, error } = await sb.storage.from(bucket).remove(names.slice(i, i + 100));
+                        if (error) { console.error(error); ok = false; } else removed += (data || []).length;
+                    } catch (e) { console.error(e); ok = false; }
+                }
+            }
+            return { ok, removed };
+        },
         // Auditoria, da mais recente para a mais antiga. filter: prefixo da ação ('news', 'account'…)
         audit: ({ filter, before, limit } = {}) => get(() => {
             let q = sb.from('audit_log').select('id,at,actor_id,actor_name,actor_role,action,target_type,target_id,target_label,details').order('at', { ascending: false }).limit(limit || 100);
@@ -1155,7 +1199,7 @@
             const { error } = await sb.rpc('set_lockdown', { p_on: !!on, p_message: String(message || '').slice(0, 500) });
             if (error) {
                 console.error(error);
-                return { ok: false, error: error.code === 'PGRST202' ? 'O banco ainda não tem a migração supabase/10_equipe_selos_lockdown.sql.' : /sem permissão/i.test(error.message || '') ? 'Só coordenadores e administradores (com a verificação em duas etapas) ligam o modo lockdown.' : 'Não foi possível mudar o modo lockdown agora.' };
+                return { ok: false, error: error.code === 'PGRST202' ? 'O banco ainda não tem a migração supabase/10_equipe_selos_lockdown.sql.' : /ligado por um administrador/i.test(error.message || '') ? 'Este bloqueio foi ligado por um administrador: só um administrador pode desligá-lo.' : /sem permissão/i.test(error.message || '') ? 'Só coordenadores e administradores (com a verificação em duas etapas) ligam o modo lockdown.' : 'Não foi possível mudar o modo lockdown agora.' };
             }
             return { ok: true };
         },
@@ -1341,7 +1385,20 @@
     JB.mode = 'supabase';
     if (!sb) JB.loadError = new Error('supabase-js não carregou');
     JB.authReady = authReady.catch(e => { console.error(e); });
-    JB.ready = Promise.all([JB.authReady, dataReady, siteReady]).catch(e => { console.error(e); JB.loadError = JB.loadError || e; }).then(() => {
+    // Autoria e colaboradores das matérias (migração 19): só para a equipe, depois do login e das matérias.
+    // Banco sem a 19: lê as duas colunas direto (ainda liberadas).
+    async function loadStaffMeta() {
+        if (!sb || !Auth.isStaff() || !C.news.length) return;
+        try {
+            let r = await sb.rpc('news_staff_meta');
+            if (r.error && missing(r.error)) r = await sb.from('news').select('id,created_by,editors');
+            if (r.error) { console.warn('Autoria das matérias indisponível', r.error); return; }
+            const meta = new Map((r.data || []).map(x => [x.id, x]));
+            C.news.forEach(n => { const x = meta.get(n.id); if (x) { n.created_by = x.created_by; n.editors = x.editors || []; } });
+        } catch (e) { console.warn('Autoria das matérias indisponível', e); }
+    }
+    const staffMetaReady = Promise.all([authReady, dataReady]).then(loadStaffMeta, () => { });
+    JB.ready = Promise.all([JB.authReady, dataReady, siteReady, staffMetaReady]).catch(e => { console.error(e); JB.loadError = JB.loadError || e; }).then(() => {
         if (JB.loadError) notify('Não foi possível conectar ao servidor. Algumas informações podem não aparecer.', 'warning');
     });
 })();

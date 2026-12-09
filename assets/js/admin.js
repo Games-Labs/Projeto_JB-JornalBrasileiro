@@ -680,7 +680,12 @@ JB.authReady.then(function () {
             // CAPTCHA de comentários e denúncias, conferido no servidor (/api/verify + Vault jb_captcha_hook_secret)
             const serverCaptcha = () => {
                 if (!ov || !('captcha_server' in ov)) return '';
-                if (ov.captcha_server && vf && vf.configured) return check('ok', 'CAPTCHA em comentários e denúncias', 'Conferido no servidor: o banco só aceita um comentário ou denúncia depois que a Function /api/verify validou o desafio.');
+                const T = 'CAPTCHA em comentários, denúncias e newsletter';
+                // Migração 19: segredo curto conta como ausente; CAPTCHA obrigatório sem segredo = tudo recusado
+                if ((ov.secrets_short || []).includes('jb_captcha_hook_secret')) return check('bad', T, 'O segredo jb_captcha_hook_secret do Vault tem menos de 32 caracteres e é ignorado pelo banco. Gere outro longo e use o mesmo valor no CAPTCHA_HOOK_SECRET do Cloudflare (docs/DEPLOY.md).');
+                if (ov.captcha_enforced && !ov.captcha_secret_ok) return check('bad', T, 'O CAPTCHA está marcado como obrigatório (captcha_enforced), mas falta o segredo jb_captcha_hook_secret no Vault: comentários, denúncias e inscrições estão sendo RECUSADOS.');
+                if (ov.captcha_server && vf && vf.matches === false) return check('bad', T, 'O CAPTCHA_HOOK_SECRET do Cloudflare é DIFERENTE do jb_captcha_hook_secret do Vault: comentários, denúncias e inscrições estão sendo RECUSADOS. Use o mesmo valor nos dois e publique de novo (docs/DEPLOY.md).');
+                if (ov.captcha_server && vf && vf.configured) return check('ok', T, 'Conferido no servidor: o banco só aceita um comentário, denúncia ou inscrição na newsletter depois que a Function /api/verify validou o desafio' + (vf.matches === true ? ' (segredo do Cloudflare igual ao do Vault)' : '') + '.' + (ov.captcha_enforced ? ' Obrigatório mesmo se o segredo sumir (falha fechado).' : ''));
                 if (ov.captcha_server && vf && !vf.configured) return check('bad', 'CAPTCHA em comentários e denúncias', 'O banco exige (segredo jb_captcha_hook_secret no Vault), mas faltam TURNSTILE_SECRET e/ou CAPTCHA_HOOK_SECRET no Cloudflare: comentários e denúncias estão sendo RECUSADOS. Cadastre e publique de novo (docs/DEPLOY.md).');
                 if (ov.captcha_server) return check('warn', 'CAPTCHA em comentários e denúncias', 'O banco exige; a parte do Cloudflare (/api/verify) só pode ser conferida no site publicado.');
                 return check('warn', 'CAPTCHA em comentários e denúncias', 'O desafio aparece, mas o banco ainda não exige (falta o segredo jb_captcha_hook_secret no Vault e as variáveis TURNSTILE_SECRET e CAPTCHA_HOOK_SECRET no Cloudflare; docs/DEPLOY.md).' + (vf && vf.configured ? ' O Cloudflare já está pronto.' : ''));
@@ -694,6 +699,8 @@ JB.authReady.then(function () {
                 if (!ov.push_ready) return check('warn', 'Notificações push', 'Os avisos aparecem no sino do site, mas o envio com o site fechado não está configurado: faltam os segredos do Vault (jb_push_hook_url e jb_push_hook_secret) e as variáveis VAPID_PRIVATE_KEY e PUSH_HOOK_SECRET no Cloudflare (docs/DEPLOY.md).');
                 if (cf && !cf.configured) return check('bad', 'Notificações push', devices + ' O Vault está pronto, mas faltam no Cloudflare (Settings &gt; Variables and Secrets): ' + [cf.vapid ? '' : 'VAPID_PRIVATE_KEY', cf.hook ? '' : 'PUSH_HOOK_SECRET'].filter(Boolean).join(' e ') + '. Depois de cadastrar, publique de novo.');
                 if (ov.push_hook_ok === false) return check('bad', 'Notificações push', devices + ' O segredo jb_push_hook_url do Vault não aponta para este site (' + esc(location.origin) + '/api/push). Corrija no SQL Editor (docs/DEPLOY.md).');
+                if ((ov.secrets_short || []).includes('jb_push_hook_secret')) return check('bad', 'Notificações push', devices + ' O segredo jb_push_hook_secret do Vault tem menos de 32 caracteres e é ignorado pelo banco: gere outro longo e use o mesmo no PUSH_HOOK_SECRET do Cloudflare.');
+                if (cf && cf.matches === false) return check('bad', 'Notificações push', devices + ' O PUSH_HOOK_SECRET do Cloudflare é DIFERENTE do jb_push_hook_secret do Vault: nenhum aviso chega com o site fechado. Use o mesmo valor nos dois e publique de novo.');
                 return check(cf ? 'ok' : 'warn', 'Notificações push', devices + (cf ? ' Vault e Cloudflare configurados: alertas chegam também com o site fechado.' : ' Vault pronto; a parte do Cloudflare só pode ser conferida no site publicado.'));
             };
             const staff = (ov && ov.staff) || [];
@@ -706,7 +713,7 @@ JB.authReady.then(function () {
                 check('ok', 'Idade mínima (' + JB.MIN_AGE + ' anos)', ov ? esc((ov.age_pending || 0) + ' conta(s) ainda sem idade confirmada (não gravam nada até confirmar).') : 'Conferida pelo banco no cadastro e no 1º acesso pelo Google.'),
                 check('ok', 'Senhas', 'O site pede ' + JB.PASSWORD_MIN + '+ caracteres com minúscula, maiúscula, número e símbolo. Mantenha o mesmo no Supabase (Authentication &gt; Sign In / Providers &gt; Email).'),
                 check(google ? 'ok' : 'warn', 'Login com o Google', google ? 'Ativo no Supabase.' : 'Desligado: configure em Authentication &gt; Sign In / Providers &gt; Google (veja docs/DEPLOY.md). O botão só aparece quando estiver ligado.'),
-                check('ok', 'Limites contra abuso', 'Senha errada: espera crescente no site + limite por IP do Supabase. Comentários, denúncias e newsletter têm limite por minuto no banco.'),
+                check('ok', 'Limites contra abuso', 'Senha errada: espera crescente no site + limite por IP do Supabase. Comentários têm limite por conta; denúncias e newsletter, por conta (ou rede) e no total; leituras e visitas só contam dentro do limite de cada rede.'),
                 serverCaptcha(),
                 pushCheck(),
                 moderation(),
@@ -742,6 +749,26 @@ JB.authReady.then(function () {
         });
         JB.Site.status().then(paintLockdown, () => paintLockdown(null));
         $('sec-recheck').addEventListener('click', loadSecurity);
+        // Arquivos sem uso (migração 19): o banco lista, o painel apaga pela API do Storage
+        let orphans = null;
+        $('orphans-find').addEventListener('click', async () => {
+            const info = $('orphans-info'), del = $('orphans-remove');
+            del.hidden = true; info.textContent = 'Procurando…';
+            const r = await JB.Security.orphans();
+            if (!r.ok) { info.textContent = r.error; return; }
+            orphans = r.data || {};
+            const ni = (orphans.news_images || []).length, rf = (orphans.report_files || []).length;
+            info.textContent = ni + rf ? plural(ni, 'imagem', 'imagens') + ' de matérias e ' + plural(rf, 'anexo', 'anexos') + ' de denúncias sem uso.' : 'Nenhum arquivo sem uso.';
+            del.textContent = 'Apagar ' + plural(ni + rf, 'arquivo', 'arquivos'); del.hidden = !(ni + rf);
+        });
+        $('orphans-remove').addEventListener('click', async () => {
+            const del = $('orphans-remove'), info = $('orphans-info');
+            if (!orphans || !confirm('Apagar os arquivos sem uso? Não dá para desfazer.')) return;
+            del.disabled = true; info.textContent = 'Apagando…';
+            const r = await JB.Security.removeOrphans(orphans);
+            del.disabled = false; del.hidden = true; orphans = null;
+            info.textContent = plural(r.removed, 'arquivo apagado', 'arquivos apagados') + '.' + (r.ok ? '' : ' Alguns não puderam ser apagados; tente de novo.');
+        });
         $('audit-filter').addEventListener('change', () => loadAudit());
         $('audit-more').addEventListener('click', () => loadAudit(true));
         loadSecurity(); loadAudit();
@@ -837,7 +864,7 @@ JB.authReady.then(function () {
                     '<input class="form-control form-control-sm" id="nb-r-' + esc(u.id) + '" name="reason" maxlength="500" required></div><div class="col-6 col-md-3"><label class="form-label small fw-bold" for="nb-d-' + esc(u.id) + '">Prazo</label>' +
                     '<select class="form-select form-select-sm" id="nb-d-' + esc(u.id) + '" name="days">' + DAYS + '</select></div><div class="col-6 col-md-3"><button class="btn btn-sm btn-outline-primary w-100" type="submit">Bloquear redes</button></div></form>' : '';
             box.innerHTML = '<div class="row g-3"><div class="col-lg-6">' +
-                '<h3>Sessões abertas</h3>' + (sessions.length ? '<ul class="acct-history">' + sessions.map(x => '<li>' + esc(util.deviceLabel(x.user_agent)) + ' · desde ' + esc(when(x.created_at)) + ' · último uso ' + esc(when(x.last_seen)) +
+                '<h3>Sessões abertas</h3>' + (d.sessions_hidden ? '<p class="small text-muted">As sessões e os aparelhos de administradores só aparecem para administradores.</p>' : sessions.length ? '<ul class="acct-history">' + sessions.map(x => '<li>' + esc(util.deviceLabel(x.user_agent)) + ' · desde ' + esc(when(x.created_at)) + ' · último uso ' + esc(when(x.last_seen)) +
                     (x.network ? ' · ' + esc(x.network) : '') + (x.aal === 'aal2' ? ' · com MFA' : '') + '</li>').join('') + '</ul>' : '<p class="small text-muted">Nenhuma sessão aberta.</p>') +
                 (rec.status === 'pendente' ? '<div class="alert alert-warning small mt-2 mb-0">Recuperação sem o app autenticador pedida em ' + esc(when(rec.requested_at)) + ' (liberada a partir de ' + esc(when(rec.available_at)) + ').' +
                     (rec.needs_approval ? (rec.approved_at ? ' Aprovada por ' + esc(rec.approved_by || '?') + ' em ' + esc(when(rec.approved_at)) + '.'

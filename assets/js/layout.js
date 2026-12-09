@@ -172,7 +172,7 @@
     function footer() {
         return '<footer class="site-footer"><div class="container"><div class="row g-4">' +
             '<div class="col-lg-4 footer-brand"><div class="logo-sigla">JB</div><h3>Jornal Brasileiro</h3><p>Compromisso com o jornalismo independente, investigativo e pautado pelo interesse público.</p>' +
-            '<form id="newsletterForm" class="mt-3"><label class="form-label small" for="nlEmail">Newsletter</label><div class="input-group input-group-sm"><input type="email" id="nlEmail" class="form-control" placeholder="seu@email.com" required><button class="btn btn-primary" type="submit">Assinar</button></div><div class="small mt-1" id="nlMsg" role="status"></div></form>' + socialLinks() + '</div>' +
+            '<form id="newsletterForm" class="mt-3"><label class="form-label small" for="nlEmail">Newsletter</label><div class="input-group input-group-sm"><input type="email" id="nlEmail" class="form-control" placeholder="seu@email.com" required><button class="btn btn-primary" type="submit">Assinar</button></div><div class="mt-2" id="nlCaptcha" data-captcha data-action="newsletter" hidden></div><div class="small mt-1" id="nlMsg" role="status"></div></form>' + socialLinks() + '</div>' +
             '<div class="col-6 col-lg-2"><h4>Seções</h4><ul class="footer-links">' + SECTIONS.concat([['pages/educa.html', 'JB Educa']], SERVICES).map(s => '<li><a href="' + R + s[0] + '">' + s[1] + '</a></li>').join('') + '</ul></div>' +
             '<div class="col-6 col-lg-2"><h4>Institucional</h4><ul class="footer-links">' +
             '<li><a href="' + R + 'pages/sobre.html">Sobre o JB</a></li>' +
@@ -316,14 +316,21 @@
     JB.ui = { paintA11y };   // páginas que desenham botões de acessibilidade depois chamam de novo
     if (!PREVIEW) initCookies();
     document.getElementById('themeToggle').addEventListener('click', () => Theme.toggle());
+    // Newsletter: o desafio anti-robô (conferido no servidor, migração 19) só carrega quando o leitor
+    // começa a se inscrever, para não pesar em todas as páginas.
+    let nlCaptcha = null;
+    const nlMount = () => { if (!nlCaptcha && JB.Captcha && JB.Captcha.enabled) nlCaptcha = JB.Captcha.mount(document.getElementById('nlCaptcha')); };
+    document.getElementById('nlEmail').addEventListener('focus', nlMount);
     document.getElementById('newsletterForm').addEventListener('submit', async e => {
         e.preventDefault();
         const form = e.target, msg = document.getElementById('nlMsg'), btn = form.querySelector('button');
+        nlMount();
         btn.disabled = true; msg.textContent = 'Enviando…';
-        const r = await Newsletter.add(document.getElementById('nlEmail').value);   // true = inscrito, false = já inscrito (modo local), null = erro
+        // true = inscrito, false = já inscrito (modo local), null = erro, texto = motivo da recusa
+        const r = await Newsletter.add(document.getElementById('nlEmail').value, nlCaptcha);
         btn.disabled = false;
-        msg.textContent = r === null ? 'Não foi possível registrar agora. Tente novamente.' : r ? (JB.mode === 'local' ? 'Inscrição registrada (demonstração local).' : 'Pronto! Este e-mail está inscrito na newsletter.') : 'Este e-mail já está inscrito.';
-        if (r !== null) form.reset();
+        msg.textContent = typeof r === 'string' ? r : r === null ? 'Não foi possível registrar agora. Tente novamente.' : r ? (JB.mode === 'local' ? 'Inscrição registrada (demonstração local).' : 'Pronto! Este e-mail está inscrito na newsletter.') : 'Este e-mail já está inscrito.';
+        if (r === true || r === false) form.reset();
     });
     // Botões "Tentar de novo" dos estados de erro (util.errorHTML)
     document.addEventListener('click', e => { if (e.target.closest('[data-jb-reload]')) location.reload(); });
