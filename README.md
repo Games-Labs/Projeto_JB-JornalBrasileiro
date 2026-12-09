@@ -169,7 +169,8 @@ JB/
 │   ├── api/verify.js          # Confere o CAPTCHA de comentários e denúncias e libera um envio no banco
 │   ├── api/rss.js             # Baixa e lê uma fonte RSS aprovada (pedido da coordenação)
 │   └── _lib/seo.js            # Peças comuns (não é rota)
-├── supabase/                  # Schema + RLS, seed, promoção de admin, atualizações (04, 05, 07, 08, 09, 10, 11, 12) e exemplos (06)
+├── supabase/                  # Schema + RLS, seed, promoção de admin, atualizações (04, 05, 07–12, 14–21) e exemplos (06, 13)
+├── tests/                     # Testes: node --test, navegador (Chrome headless) e bateria de RLS em SQL
 ├── docs/                      # DEPLOY.md e capturas de tela
 ├── exemplosecret.env          # Modelo das credenciais (sem segredos); a cópia preenchida é o .env
 ├── LICENSE
@@ -206,7 +207,11 @@ JB/
 
 ### Validação
 
-- Não há etapa de build, lint nem suíte de testes no projeto; todos os scripts passaram por verificação de sintaxe (`node --check`).
+- **Testes versionados (pasta `tests/`, desde 09/12/2026)**, sem dependências nem gerenciador de pacotes (só Node 20+ e Chrome):
+  - `node --test "tests/*.test.mjs"` — utilitários de `storage.js` (escape, links só http/https, texto rico, imagens, fórmulas, vídeo, senha, paginação) e as Functions `/api/rss`, `/api/verify` e `/api/push` com rede simulada (segredos, CAPTCHA, newsletter, endereços internos recusados).
+  - `node tests/browser/smoke.mjs` — Chrome headless contra um servidor local que aplica o `_headers`: páginas públicas em 320, 390, 1500 e 1920 px, sem erro de JavaScript, sem violação de CSP e sem rolagem horizontal (use `CHROME=/caminho` se o Chrome não estiver no lugar padrão).
+  - `tests/sql/rls_basico.sql` — cole no SQL Editor do Supabase: confere o que visitante e leitor **não** podem ler, gravar ou chamar; nada é gravado (termina com "RESULTADO: N de N ok").
+- Não há etapa de build nem lint; todos os scripts passam por verificação de sintaxe (`node --check`).
 - **Testes automatizados com Chrome headless** (servidor local aplicando o `_headers`, com CSP ativa): visitante, leitor, administrador (upload no Storage, fluxo editorial, exclusão, moderação, rollback com a rede cortada), recuperação de senha de ponta a ponta com sessão de recuperação real, modo de demonstração local, rede normal/bloqueada/sem resposta e larguras de 320, 360, 390, 768, 1500 e 1920 px. Todos passando.
 - **Testes de permissão no banco** em transações desfeitas, para visitante, leitor e administrador.
 - **Hierarquia da redação (novembro de 2026):** antes de ir para produção, a migração `07_hierarquia.sql` rodou com 44 checagens de permissão numa transação desfeita (jornalista, outro jornalista, coordenador, administrador, leitor e visitante). Na interface: 52 checagens dos três cargos no modo local (inclusive 320 e 390 px), 15 no Supabase real com CSP (perfis públicos, selo e funções recusadas para visitantes) e a bateria anterior de regressão, todas passando. Ainda não testado: o painel logado no Supabase com contas reais de coordenador e jornalista.
