@@ -31,7 +31,11 @@
     function ticker() {
         return '<div class="breaking-news-bar" aria-label="Últimas notícias">' +
             '<span class="badge-urgente">EM CIMA DA HORA</span>' +
-            '<div class="ticker-wrapper"><div class="ticker-track is-static" id="tickerTrack">' + tickerTrack('loading') + '</div></div></div>';
+            '<div class="ticker-wrapper"><div class="ticker-track is-static" id="tickerTrack">' + tickerTrack('loading') + '</div></div>' +
+            // Pausar/continuar (WCAG 2.2.2): o passar do mouse já pausa, mas toque e teclado precisam do botão
+            '<button type="button" class="ticker-pause" id="tickerPause" aria-pressed="false" aria-label="Pausar a faixa de últimas notícias" title="Pausar" hidden>' +
+            '<svg class="ico-pause" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>' +
+            '<svg class="ico-play" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></button></div>';
     }
     function fillTicker() {
         const track = document.getElementById('tickerTrack');
@@ -39,6 +43,8 @@
         track.innerHTML = tickerTrack(state);
         track.style.animationDuration = Math.max(30, Math.min(8, News.all().length) * 9) + 's';
         track.classList.toggle('is-static', !track.querySelector('a'));
+        const pause = document.getElementById('tickerPause');
+        if (pause) pause.hidden = track.classList.contains('is-static');
     }
 
     /* ---------- Cabeçalho ---------- */
@@ -324,6 +330,13 @@
     JB.ui = { paintA11y };   // páginas que desenham botões de acessibilidade depois chamam de novo
     if (!PREVIEW) initCookies();
     document.getElementById('themeToggle').addEventListener('click', () => Theme.toggle());
+    document.getElementById('tickerPause').addEventListener('click', e => {
+        const b = e.currentTarget, paused = b.getAttribute('aria-pressed') !== 'true';
+        b.setAttribute('aria-pressed', String(paused));
+        b.setAttribute('aria-label', paused ? 'Continuar a faixa de últimas notícias' : 'Pausar a faixa de últimas notícias');
+        b.title = paused ? 'Continuar' : 'Pausar';
+        b.closest('.breaking-news-bar').classList.toggle('is-paused', paused);
+    });
     // Telefone (< 768 px): um menu só (o lateral). Sino, tema e conta saem do menu recolhido e ficam
     // fixos no topo, ao lado do logo; no tablet e no computador voltam para o lugar de sempre.
     const phone = window.matchMedia('(max-width: 767.98px)');
