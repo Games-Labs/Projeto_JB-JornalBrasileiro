@@ -38,6 +38,7 @@ JB.ready.then(function () {
     $('edition-date').textContent = 'Edição Nacional • ' + d.charAt(0).toUpperCase() + d.slice(1);
     if (JB.loadError) {
         leadEl.innerHTML = util.errorHTML();
+        $('front-tops').hidden = true;
         $('latest-news').innerHTML = $('feed-grid').innerHTML = $('daily-brief').innerHTML = '';
         return;
     }

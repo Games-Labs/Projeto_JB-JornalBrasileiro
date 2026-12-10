@@ -149,9 +149,9 @@
     /* ---------- Acessibilidade: tamanho do texto e alto contraste ---------- */
     function a11yControls() {
         return '<div class="a11y-controls" role="group" aria-label="Acessibilidade">' +
-            '<button type="button" class="btn btn-sm btn-outline-dark" data-a11y="font-" aria-label="Diminuir o texto">A−</button>' +
-            '<button type="button" class="btn btn-sm btn-outline-dark" data-a11y="font0" aria-label="Texto em tamanho normal">A</button>' +
-            '<button type="button" class="btn btn-sm btn-outline-dark" data-a11y="font+" aria-label="Aumentar o texto">A+</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-dark" data-a11y="font-" aria-label="A−: diminuir o texto">A−</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-dark" data-a11y="font0" aria-label="A: texto em tamanho normal">A</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-dark" data-a11y="font+" aria-label="A+: aumentar o texto">A+</button>' +
             '<button type="button" class="btn btn-sm btn-outline-dark" data-a11y="contrast" aria-pressed="false">Alto contraste</button>' +
             '<button type="button" class="btn btn-sm btn-outline-dark" data-a11y="motion" aria-pressed="false" title="Desliga as animações do site">Menos animação</button></div>';
     }

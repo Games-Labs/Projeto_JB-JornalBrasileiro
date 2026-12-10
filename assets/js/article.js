@@ -125,7 +125,7 @@ JB.ready.then(function () {
         '<button type="button" class="btn btn-outline-dark btn-sm" id="btn-share">Compartilhar</button>' +
         '<button type="button" class="btn btn-outline-dark btn-sm" id="btn-print">Imprimir</button>' +
         '<button type="button" class="btn btn-outline-dark btn-sm" id="btn-read" aria-pressed="false">Modo leitura</button>' +
-        '<span class="btn-group btn-group-sm" role="group" aria-label="Tamanho do texto"><button type="button" class="btn btn-outline-dark" data-a11y="font-" aria-label="Diminuir o texto">A−</button><button type="button" class="btn btn-outline-dark" data-a11y="font+" aria-label="Aumentar o texto">A+</button></span>' +
+        '<span class="btn-group btn-group-sm" role="group" aria-label="Tamanho do texto"><button type="button" class="btn btn-outline-dark" data-a11y="font-" aria-label="A−: diminuir o texto">A−</button><button type="button" class="btn btn-outline-dark" data-a11y="font+" aria-label="A+: aumentar o texto">A+</button></span>' +
         '<span class="small align-self-center" id="share-msg" role="status"></span></div>' +
         kindNote() + verdictBox() +
         mediaHTML() +

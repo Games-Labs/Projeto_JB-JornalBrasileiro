@@ -692,7 +692,8 @@ a.stat-card:hover, a.stat-card:focus-visible { border-color: var(--jb-accent); }
 .main-layout .lead { font-size: calc(1.2rem * var(--jb-fs)); }
 
 /* ---------- 4.2 Rótulos, selos e etiquetas ---------- */
-.category-tag { display: inline-block; color: var(--cat-text); font-weight: 700; font-size: .84rem; letter-spacing: 0; margin-bottom: 6px; }
+.category-tag { display: inline-block; color: var(--cat-text); font-weight: 700; font-size: .84rem; letter-spacing: 0; margin-bottom: 6px;
+    padding-block: 3px; margin-block: -3px 3px; }   /* área de toque ≥ 24 px (WCAG 2.5.8) sem mudar o espaço ocupado */
 /* Status editoriais e painel */
 .status-badge { font-size: .72rem; font-weight: 700; }
 /* Selos de matéria. Hierarquia: CHEIO = estado ou mídia (Ao vivo, checagem, Vídeo); CONTORNO = formato
@@ -888,6 +889,24 @@ a.stat-card:hover, a.stat-card:focus-visible { border-color: var(--jb-accent); }
 .jb-skel-lead { display: grid; gap: 14px; }
 .jb-skel-lead .jb-skel-img { aspect-ratio: 21 / 9; }
 .jb-skel-lead .jb-skel-title { height: 2rem; }
+/* As prévias têm a altura aproximada do conteúdo que chega depois: a capa não "pula" quando as
+   matérias carregam (medido: deslocamento de 0,32 no celular antes desta regra) */
+.jb-skel-tops { grid-template-columns: minmax(0, 1fr); padding: 0; align-content: start; }
+.front-tops:has(> .jb-skel-tops) { min-height: calc(56.25vw + 560px); }
+@media (min-width: 576px) {
+    .front-tops > .jb-skel-tops { grid-column: 1 / -1; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+    .front-tops:has(> .jb-skel-tops) { min-height: 630px; }
+}
+@media (max-width: 767.98px) {
+    .lead-story > .jb-skeleton { min-height: calc(56.25vw + 280px); align-content: start; }
+    .jb-skel-lead .jb-skel-img { aspect-ratio: 16 / 9; margin: 0 calc(var(--bs-gutter-x) * -.5); border-radius: 0; }
+    .jb-skel-lead .jb-skel-title { height: 6rem; }
+}
+@media (min-width: 768px) {
+    /* manchete com foto: só o quadro da imagem (o texto fica sobre ela) */
+    .jb-skel-lead .jb-skel:not(.jb-skel-img) { display: none; }
+    .jb-skel-lead .jb-skel-img { aspect-ratio: 21 / 9; min-height: 460px; max-height: 640px; border-radius: var(--jb-radius-lg); }
+}
 @keyframes jbSkel { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .jb-skel { animation: none; } }
 :root[data-motion="reduce"] .jb-skel { animation: none; }
@@ -1059,7 +1078,7 @@ a.stat-card:hover, a.stat-card:focus-visible { border-color: var(--jb-accent); }
 .latest-line > li:last-child > div { border-left-color: transparent; padding-bottom: 0; }
 .latest-line > li.jb-loading, .latest-line > li.latest-empty { display: flex; }
 .latest-line > li > div::before { content: ""; position: absolute; left: -5px; top: .4em; width: 9px; height: 9px; border-radius: 50%; background: var(--cat); box-shadow: 0 0 0 3px var(--jb-paper); }
-.latest-line .category-tag { display: block; font-size: .78rem; margin-bottom: 2px; }
+.latest-line .category-tag { display: block; font-size: .78rem; margin-block: -3px -1px; }   /* compensa o padding de toque: mesmo espaço de antes */
 .latest-line a:not(.category-tag) { display: block; font-family: var(--font-serif); font-weight: 600; font-size: calc(1.04rem * var(--jb-fs)); line-height: 1.3; color: var(--jb-ink); }
 .latest-line a:not(.category-tag):hover { color: var(--jb-accent); }
 @media (min-width: 768px) and (max-width: 1199.98px) {

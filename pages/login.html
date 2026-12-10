@@ -17,6 +17,9 @@
     <!-- Verificação anti-robô (Cloudflare Turnstile): conexão e script pedidos já no começo, para o widget aparecer antes -->
     <link rel="preconnect" href="https://challenges.cloudflare.com">
     <link rel="preload" href="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" as="script">
+    <!-- Dados e fotos vêm do Supabase: abre a conexão cedo (trocou de projeto? atualize aqui também) -->
+    <link rel="preconnect" href="https://cjzinwnyzcsxtwmgbcpo.supabase.co" crossorigin>
+    <link rel="dns-prefetch" href="https://cjzinwnyzcsxtwmgbcpo.supabase.co">
     <link rel="stylesheet" href="../assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="../assets/css/style.css">
     <link rel="stylesheet" href="../assets/css/motion.css">

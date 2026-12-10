@@ -17,6 +17,9 @@
     <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 
     <!-- Bootstrap local (primeiro) + tema do JB (depois, para poder sobrescrever) -->
+    <!-- Dados e fotos vêm do Supabase: abre a conexão cedo (trocou de projeto? atualize aqui também) -->
+    <link rel="preconnect" href="https://cjzinwnyzcsxtwmgbcpo.supabase.co" crossorigin>
+    <link rel="dns-prefetch" href="https://cjzinwnyzcsxtwmgbcpo.supabase.co">
     <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/motion.css">
@@ -36,7 +39,7 @@
         <section class="front" aria-label="Manchetes">
             <article class="lead-story" id="lead-story"><div class="jb-skeleton" role="status"><span class="visually-hidden">Carregando a manchete…</span><div class="jb-skel-lead" aria-hidden="true"><span class="jb-skel jb-skel-img"></span><span class="jb-skel jb-skel-line jb-skel-short"></span><span class="jb-skel jb-skel-title"></span><span class="jb-skel jb-skel-line"></span></div></div></article>
             <div class="front-grid">
-                <div class="front-tops" id="front-tops"></div>
+                <div class="front-tops" id="front-tops"><div class="jb-skeleton jb-skel-tops" aria-hidden="true"><div class="jb-skel-card"><span class="jb-skel jb-skel-img"></span><span class="jb-skel jb-skel-title"></span><span class="jb-skel jb-skel-title jb-skel-short"></span><span class="jb-skel jb-skel-line"></span><span class="jb-skel jb-skel-line jb-skel-short"></span></div><div class="jb-skel-card"><span class="jb-skel jb-skel-img"></span><span class="jb-skel jb-skel-title"></span><span class="jb-skel jb-skel-title jb-skel-short"></span><span class="jb-skel jb-skel-line"></span><span class="jb-skel jb-skel-line jb-skel-short"></span></div></div></div>
                 <aside class="front-latest" aria-labelledby="h-latest">
                     <h2 class="section-title" id="h-latest">Últimas publicações</h2>
                     <ol class="latest-line" id="latest-news"><li class="jb-loading" role="status"><span class="jb-spinner" aria-hidden="true"></span>Carregando…</li></ol>
