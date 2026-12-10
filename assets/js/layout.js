@@ -186,7 +186,7 @@
     function footer() {
         return '<footer class="site-footer"><div class="container"><div class="row g-4">' +
             '<div class="col-lg-4 footer-brand"><div class="logo-sigla">JB</div><p class="footer-brand-name">Jornal Brasileiro</p><p>Compromisso com o jornalismo independente, investigativo e pautado pelo interesse público.</p>' +
-            '<form id="newsletterForm" class="mt-3"><label class="form-label small" for="nlEmail">Newsletter</label><div class="input-group input-group-sm"><input type="email" id="nlEmail" class="form-control" placeholder="seu@email.com" required><button class="btn btn-primary" type="submit">Assinar</button></div><div class="mt-2" id="nlCaptcha" data-captcha data-action="newsletter" hidden></div><div class="small mt-1" id="nlMsg" role="status"></div></form>' + socialLinks() + '</div>' +
+            '<form id="newsletterForm" class="mt-3"><label class="form-label small" for="nlEmail">Newsletter <span class="nl-soon">em breve</span></label><p class="nl-note" id="nlNote">Os envios ainda não começaram. Deixe seu e-mail e você recebe a primeira edição.</p><div class="input-group input-group-sm"><input type="email" id="nlEmail" class="form-control" placeholder="seu@email.com" aria-describedby="nlNote" required><button class="btn btn-primary" type="submit">Avise-me</button></div><div class="mt-2" id="nlCaptcha" data-captcha data-action="newsletter" hidden></div><div class="small mt-1" id="nlMsg" role="status"></div></form>' + socialLinks() + '</div>' +
             '<div class="col-6 col-lg-2"><h2 class="footer-heading">Seções</h2><ul class="footer-links">' + SECTIONS.concat([['pages/educa.html', 'JB Educa']], SERVICES).map(s => '<li><a href="' + R + s[0] + '">' + s[1] + '</a></li>').join('') + '</ul></div>' +
             '<div class="col-6 col-lg-2"><h2 class="footer-heading">Institucional</h2><ul class="footer-links">' +
             '<li><a href="' + R + 'pages/sobre.html">Sobre o JB</a></li>' +
@@ -364,7 +364,7 @@
         // true = inscrito, false = já inscrito (modo local), null = erro, texto = motivo da recusa
         const r = await Newsletter.add(document.getElementById('nlEmail').value, nlCaptcha);
         btn.disabled = false;
-        msg.textContent = typeof r === 'string' ? r : r === null ? 'Não foi possível registrar agora. Tente novamente.' : r ? (JB.mode === 'local' ? 'Inscrição registrada (demonstração local).' : 'Pronto! Este e-mail está inscrito na newsletter.') : 'Este e-mail já está inscrito.';
+        msg.textContent = typeof r === 'string' ? r : r === null ? 'Não foi possível registrar agora. Tente novamente.' : r ? (JB.mode === 'local' ? 'Inscrição registrada (demonstração local).' : 'Pronto! Avisaremos este e-mail quando a primeira edição sair.') : 'Este e-mail já está na lista da primeira edição.';
         if (r === true || r === false) form.reset();
     });
     // Botões "Tentar de novo" dos estados de erro (util.errorHTML)

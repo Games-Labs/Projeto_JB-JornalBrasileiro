@@ -604,6 +604,8 @@ a.stat-card:hover, a.stat-card:focus-visible { border-color: var(--jb-accent); }
 .site-footer a:hover { color: var(--jb-on-bar-hover); text-decoration: underline; }
 .site-footer p { color: var(--jb-on-bar-muted); }
 .footer-brand .footer-brand-name { color: var(--jb-on-bar); margin: 12px 0 8px; font-family: var(--font-serif); font-size: 1.35rem; font-weight: 500; line-height: 1.2; letter-spacing: -.01em; }   /* era h3: o nome do jornal não é título de seção */
+.nl-soon { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: var(--jb-radius-pill); border: 1px solid var(--jb-on-bar-muted); color: var(--jb-on-bar); font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; vertical-align: 1px; }
+.nl-note { margin: -2px 0 8px; font-size: .8rem; color: var(--jb-on-bar-muted); }
 .site-footer .footer-heading { color: var(--jb-on-bar-muted); font-family: var(--font-sans); font-size: var(--jb-fs-label); font-weight: 700; margin-bottom: 14px; text-transform: uppercase; letter-spacing: var(--jb-track-label); }
 .site-footer .form-label { color: var(--jb-on-bar); }
 .site-footer .form-control { background-color: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .25); color: var(--jb-on-bar); }
