@@ -81,11 +81,11 @@
             link('educa', 'pages/educa.html', 'JB Educa', 'nav-educa') + link('denuncias', 'pages/denuncias.html', 'Denuncie / Envie uma Pauta', 'nav-highlight') +
             '</ul><div class="d-flex flex-column flex-xxl-row align-items-xxl-center gap-2">' +
             '<form class="search-box" action="' + R + 'pages/noticias.html" method="get" role="search"><input type="search" name="q" placeholder="Buscar no JB..." aria-label="Buscar notícias"><button type="submit">Buscar</button></form>' +
-            '<div id="notifArea" class="dropdown notif-area" hidden></div>' +
+            '<div class="header-tools"><div id="notifArea" class="dropdown notif-area" hidden></div>' +
             '<button type="button" class="theme-toggle" id="themeToggle" aria-label="Alternar entre tema claro e escuro" title="Alternar tema">' +
             '<svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>' +
             '<svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>' +
-            '<div id="userArea" class="user-area"><span class="user-slot" aria-hidden="true"></span></div>' + '</div></div></div></nav></header>' +
+            '<div id="userArea" class="user-area"><span class="user-slot" aria-hidden="true"></span></div></div>' + '</div></div></div></nav></header>' +
             '<div class="offcanvas offcanvas-start jb-drawer" tabindex="-1" id="topicsDrawer" aria-labelledby="topicsLabel"><div class="offcanvas-header">' +
             '<div class="drawer-brand"><span class="logo-sigla" aria-hidden="true">JB</span><div><h5 class="offcanvas-title" id="topicsLabel">Seções e editorias</h5><small>Jornal Brasileiro</small></div></div>' +
             '<button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button></div><div class="offcanvas-body">' +

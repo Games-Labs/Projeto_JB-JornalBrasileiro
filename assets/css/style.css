@@ -453,7 +453,6 @@ a.stat-card:hover, a.stat-card:focus-visible { border-color: var(--jb-accent); }
 .notif-empty { padding: 16px 14px; font-size: .86rem; color: var(--jb-muted); }
 .notif-all { display: block; padding: 10px 14px; text-align: center; font-size: .86rem; font-weight: 600; }
 @media (max-width: 1399.98px) {
-    .notif-area { width: 100%; }
     .notif-area .notif-menu { position: static !important; transform: none !important; width: 100%; margin-top: 8px; box-shadow: none; }
 }
 
@@ -522,9 +521,15 @@ a.stat-card:hover, a.stat-card:focus-visible { border-color: var(--jb-accent); }
     .user-menu .dropdown-item:hover, .user-menu .dropdown-item:focus-visible { padding-left: 10px; }
 }
 .user-area { display: flex; min-height: 36px; align-items: center; }
+/* Sino, tema e conta: lado a lado (no celular, numa linha abaixo da busca) */
+.header-tools { display: flex; align-items: center; gap: 8px; }
 @media (max-width: 1399.98px) {
+    /* Os menus do sino e da conta abrem numa linha inteira abaixo dos botões: os invólucros saem do
+       layout (display: contents) e o menu aberto vai para o fim da linha com largura total */
+    .header-tools { flex-wrap: wrap; padding-bottom: 8px; }
+    .header-tools .notif-area, .header-tools .user-area, .header-tools .user-area > .dropdown { display: contents; }
+    .header-tools .dropdown-menu.show { order: 9; flex-basis: 100%; }
     /* Menu do usuário: abre dentro do menu, alinhado à esquerda (antes saía da tela) */
-    .user-area .dropdown { width: 100%; }
     .user-area .dropdown-menu { position: static !important; transform: none !important; margin-top: 8px; width: 100%; box-shadow: none; }
     .user-area .dropdown-item { padding-top: 10px; padding-bottom: 10px; }
 }
