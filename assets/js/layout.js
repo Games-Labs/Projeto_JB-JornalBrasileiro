@@ -46,7 +46,7 @@
         const u = Auth.current();
         if (!u) return '<a href="' + R + 'pages/login.html" class="btn btn-user btn-sm px-3">Entrar</a>';
         const item = (href, ic, label) => '<li><a class="dropdown-item" href="' + href + '">' + icon(ic) + '<span>' + label + '</span></a></li>';
-        return '<div class="dropdown"><button class="btn btn-user btn-sm ps-1 pe-3 d-flex align-items-center gap-2 dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" aria-label="Menu do usuário">' + util.avatarHTML(u, 'avatar-sm') + '<span>' + esc(u.name.split(' ')[0]) + '</span></button>' +
+        return '<div class="dropdown"><button class="btn btn-user btn-sm ps-1 pe-3 d-flex align-items-center gap-2 dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" aria-label="Menu do usuário">' + util.avatarHTML(u, 'avatar-sm') + '<span class="btn-user-name">' + esc(u.name.split(' ')[0]) + '</span></button>' +
             '<ul class="dropdown-menu dropdown-menu-end user-menu">' +
             '<li class="user-menu-head">' + util.avatarHTML(u, 'avatar-md') + '<div><strong class="user-menu-name">' + esc(u.name) + '</strong><span class="user-menu-role">' + esc(JB.ROLES[u.role] || 'Leitor') + '</span></div></li>' +
             item(R + 'pages/central.html', 'central', 'Minha Central') +
@@ -74,12 +74,14 @@
         return '<a class="skip-link" href="#conteudo">Pular para o conteúdo</a><header class="site-header sticky-top"><nav class="navbar navbar-expand-xxl"><div class="container-fluid px-3 px-xxl-4">' +
             '<button class="hamburger-btn me-3" type="button" data-bs-toggle="offcanvas" data-bs-target="#topicsDrawer" aria-controls="topicsDrawer" aria-label="Abrir editorias"><span></span><span></span><span></span></button>' +
             '<a href="' + R + 'pages/sobre.html" class="logo navbar-brand me-auto" title="Sobre o Jornal Brasileiro"><span class="logo-sigla">JB</span><div class="logo-texto"><strong id="logoName">Jornal Brasileiro</strong><small id="logoTag">Investigação &amp; Fatos</small></div></a>' +
-            '<button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Alternar menu"><span class="navbar-toggler-icon"></span></button>' +
+            '<div class="hdr-tools-slot" id="hdrToolsSlot"></div>' +
+            '<button class="navbar-toggler more-btn" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Mais opções: seções, busca e conta">' +
+            '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>' +
             '<div class="collapse navbar-collapse" id="mainNav"><ul class="navbar-nav mx-xxl-auto align-items-xxl-center">' +
             link('inicio', 'index.html', 'Início') + link('noticias', 'pages/noticias.html', 'Notícias') + link('politica', 'pages/politica.html', 'Política') +
             link('economia', 'pages/economia.html', 'Economia') + link('esportes', 'pages/esportes.html', 'Esportes') +
             link('educa', 'pages/educa.html', 'JB Educa', 'nav-educa') + link('denuncias', 'pages/denuncias.html', 'Denuncie / Envie uma Pauta', 'nav-highlight') +
-            '</ul><div class="d-flex flex-column flex-xxl-row align-items-xxl-center gap-2">' +
+            '</ul><div class="d-flex flex-column flex-xxl-row align-items-xxl-center gap-2" id="navTools">' +
             '<form class="search-box" action="' + R + 'pages/noticias.html" method="get" role="search"><input type="search" name="q" placeholder="Buscar no JB..." aria-label="Buscar notícias"><button type="submit">Buscar</button></form>' +
             '<div class="header-tools"><div id="notifArea" class="dropdown notif-area" hidden></div>' +
             '<button type="button" class="theme-toggle" id="themeToggle" aria-label="Alternar entre tema claro e escuro" title="Alternar tema">' +
@@ -89,6 +91,12 @@
             '<div class="offcanvas offcanvas-start jb-drawer" tabindex="-1" id="topicsDrawer" aria-labelledby="topicsLabel"><div class="offcanvas-header">' +
             '<div class="drawer-brand"><span class="logo-sigla" aria-hidden="true">JB</span><div><h5 class="offcanvas-title" id="topicsLabel">Seções e editorias</h5><small>Jornal Brasileiro</small></div></div>' +
             '<button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button></div><div class="offcanvas-body">' +
+            '<div class="drawer-phone">' +
+            '<form class="search-box drawer-search" action="' + R + 'pages/noticias.html" method="get" role="search"><input type="search" name="q" placeholder="Buscar no JB..." aria-label="Buscar notícias"><button type="submit">Buscar</button></form>' +
+            '<ul class="drawer-quick">' +
+            '<li><a href="' + R + 'index.html"' + cur('index.html') + '>Início</a></li>' +
+            '<li><a href="' + R + 'pages/noticias.html"' + cur('noticias.html') + '>Todas as notícias</a></li>' +
+            '<li><a class="nav-highlight" href="' + R + 'pages/denuncias.html"' + cur('denuncias.html') + '>Denuncie / Envie uma Pauta</a></li></ul></div>' +
             '<h6 class="drawer-heading drawer-anim"' + d(0) + '>Seções</h6><ul class="drawer-links">' + sections + '</ul>' +
             '<h6 class="drawer-heading drawer-anim"' + d(nS + 1) + '>Editorias</h6><ul class="drawer-cats">' + topics + '</ul>' +
             '<h6 class="drawer-heading drawer-anim"' + d(nT) + '>Serviços</h6><ul class="drawer-links">' + services + '</ul>' +
@@ -316,6 +324,20 @@
     JB.ui = { paintA11y };   // páginas que desenham botões de acessibilidade depois chamam de novo
     if (!PREVIEW) initCookies();
     document.getElementById('themeToggle').addEventListener('click', () => Theme.toggle());
+    // Telefone (< 768 px): um menu só (o lateral). Sino, tema e conta saem do menu recolhido e ficam
+    // fixos no topo, ao lado do logo; no tablet e no computador voltam para o lugar de sempre.
+    const phone = window.matchMedia('(max-width: 767.98px)');
+    const placeTools = () => {
+        const tools = document.querySelector('.header-tools'), slot = document.getElementById('hdrToolsSlot'), home = document.getElementById('navTools');
+        if (!tools || !slot || !home) return;
+        const dest = phone.matches ? slot : home;
+        if (tools.parentElement !== dest) {
+            tools.querySelectorAll('.dropdown-menu.show').forEach(m => { const b = m.previousElementSibling; if (b && window.bootstrap) bootstrap.Dropdown.getOrCreateInstance(b).hide(); });
+            dest.appendChild(tools);
+        }
+    };
+    placeTools();
+    if (phone.addEventListener) phone.addEventListener('change', placeTools); else if (phone.addListener) phone.addListener(placeTools);
     // Newsletter: o desafio anti-robô (conferido no servidor, migração 19) só carrega quando o leitor
     // começa a se inscrever, para não pesar em todas as páginas.
     let nlCaptcha = null;

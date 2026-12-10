@@ -533,6 +533,58 @@ a.stat-card:hover, a.stat-card:focus-visible { border-color: var(--jb-accent); }
     .user-area .dropdown-menu { position: static !important; transform: none !important; margin-top: 8px; width: 100%; box-shadow: none; }
     .user-area .dropdown-item { padding-top: 10px; padding-bottom: 10px; }
 }
+
+/* Botão "mais opções" (tablet e janelas < 1400 px): redondo como o do menu lateral, com "⋯" */
+.site-header .more-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; flex-shrink: 0;
+    border: 1px solid var(--jb-rule-strong); border-radius: 50%; background: transparent; color: var(--jb-ink); box-shadow: none;
+    transition: background-color var(--jb-motion-fast, .18s), border-color var(--jb-motion-fast, .18s); }
+.site-header .more-btn:hover, .site-header .more-btn[aria-expanded="true"] { background-color: var(--jb-soft); border-color: var(--jb-ink); }
+.site-header .more-btn:focus-visible { outline: 3px solid var(--jb-accent); outline-offset: 2px; box-shadow: none; }
+@media (min-width: 1400px) { .site-header .more-btn { display: none; } }
+/* Menu recolhido: links em duas colunas; "Denuncie" ocupa a linha inteira */
+@media (min-width: 768px) and (max-width: 1399.98px) {
+    .site-header .navbar-nav { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
+    .site-header .navbar-nav .nav-item:has(.nav-highlight) { grid-column: 1 / -1; }
+}
+/* Telefone (< 768 px): um menu só (o lateral). O menu recolhido some; sino, tema e conta ficam no topo */
+.hdr-tools-slot { display: none; }
+.drawer-phone { display: none; }
+@media (max-width: 767.98px) {
+    .site-header .more-btn, .site-header #mainNav { display: none !important; }
+    .site-header .container-fluid { position: relative; flex-wrap: nowrap; }
+    .site-header .hamburger-btn { margin-right: 8px !important; }
+    .site-header .logo { min-width: 0; gap: 6px; margin-right: auto; }
+    .site-header .logo-sigla { font-size: 1.15rem; padding: 6px 7px 5px; }
+    .site-header .logo-texto strong { font-size: 1rem; white-space: nowrap; }
+    .site-header .logo-texto small { font-size: .56rem; letter-spacing: .08em; white-space: nowrap; }
+    .hdr-tools-slot { display: flex; align-items: center; margin-left: 6px; flex-shrink: 0; }
+    .hdr-tools-slot .header-tools { flex-wrap: nowrap; gap: 6px; padding-bottom: 0; }
+    .hdr-tools-slot .header-tools .notif-area, .hdr-tools-slot .header-tools .user-area { display: flex; }
+    .hdr-tools-slot .header-tools .user-area > .dropdown { display: block; }
+    .hdr-tools-slot .notif-area, .hdr-tools-slot .user-area .dropdown { position: static; }
+    /* conta só com a foto/inicial no topo (o nome aparece no menu que abre) */
+    .hdr-tools-slot .btn-user-name, .hdr-tools-slot .btn-user.dropdown-toggle::after { display: none; }
+    .hdr-tools-slot .btn-user.dropdown-toggle { padding: 0 !important; width: 36px; height: 36px; justify-content: center; }
+    /* os menus abrem como painel abaixo do cabeçalho, com a largura da tela */
+    .hdr-tools-slot .notif-area .notif-menu, .hdr-tools-slot .user-area .dropdown-menu {
+        position: absolute !important; top: calc(100% + 6px) !important; left: 12px !important; right: 12px !important; width: auto !important;
+        margin: 0 !important; max-height: calc(100vh - 140px); overflow-y: auto; box-shadow: var(--jb-shadow-lg); }
+    .drawer-phone { display: block; margin-bottom: 18px; }
+    .drawer-search { margin: 0 0 10px; }
+    .drawer-quick { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .drawer-quick a { display: block; padding: 10px 12px; border-radius: var(--jb-radius); color: var(--jb-ink); font-weight: 600; }
+    .drawer-quick a:hover, .drawer-quick a[aria-current="page"] { background-color: var(--jb-soft); color: var(--jb-accent); }
+    .drawer-quick li:has(.nav-highlight) { grid-column: 1 / -1; }
+    .drawer-quick .nav-highlight { color: var(--jb-accent); font-weight: 700; }
+}
+@media (max-width: 379.98px) {
+    .site-header .logo-texto strong { font-size: .9rem; }
+    .site-header .logo-texto small { font-size: .5rem; letter-spacing: .06em; }
+}
+@media (max-width: 357.98px) {
+    /* telas muito estreitas: só a sigla "JB" (o nome completo está no menu lateral e no rodapé) */
+    .site-header .logo-texto { display: none; }
+}
 .drawer-heading { font-size: var(--jb-fs-label); text-transform: uppercase; letter-spacing: var(--jb-track-label); font-weight: 700; color: var(--jb-accent); margin-bottom: 4px; font-family: var(--font-sans); }
 .a11y-controls { display: flex; flex-wrap: wrap; gap: 6px; }
 .a11y-controls .btn.active { background-color: var(--jb-ink); color: var(--jb-paper); }
